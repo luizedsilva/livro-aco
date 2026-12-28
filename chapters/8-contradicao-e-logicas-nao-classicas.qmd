@@ -1,0 +1,376 @@
+# Contradição e lógicas não clássicas {#sec-nao-classicas}
+
+::: {.callout-note title="Objetivos do capítulo"}
+- Enunciar os princípios da lógica clássica e verificá-los com tabelas-verdade
+- Mostrar por que, na lógica clássica, de uma contradição se conclui qualquer coisa
+- Distinguir teoria inconsistente de teoria trivial
+- Reconhecer o que uma lógica paraconsistente abandona e o que conserva
+- Situar as origens da lógica paraconsistente
+:::
+
+<!-- Base: tese, seções 3.1 a 3.3 e início da 3.4 -->
+
+Um robô precisa pôr uma peça sobre uma mesa. Dois sensores informam se a mesa está no lugar. O primeiro diz que sim; o segundo, que não. O
+programa do robô guarda as duas informações e, um instante depois, precisa responder a uma pergunta que nada tem a ver com a mesa: a porta da oficina está
+aberta?
+
+Se o programa raciocinar pela lógica clássica, ao pé da letra, ele responderá que sim. E, se perguntarmos se a porta está fechada, também dirá que sim. Um único
+desacordo entre sensores faz com que tudo possa ser provado, e uma base de dados em que tudo é verdade não serve para nada.
+
+Bancos de dados, relatórios de peritos e redes de sensores têm contradições o tempo todo, e as pessoas trabalham com eles sem enlouquecer. Este capítulo mostra de onde vem o problema e o que
+é preciso mudar na lógica para que um programa faça o mesmo. É o primeiro passo para a formiga do @sec-formiga-paraconsistente, que decide com evidências que se contradizem.
+
+## Princípios da lógica clássica
+
+A lógica clássica tem raízes em Aristóteles, no século IV a.C. Ela trata de **proposições**, frases que podem ser verdadeiras ou falsas, como "a mesa está no lugar". Representamos proposições por letras, $p$, $q$ e
+$r$, e as combinamos com **conectivos**:
+
+| Conectivo | Símbolo | É verdadeira quando |
+|---|:-:|---|
+| negação | $\neg p$ | $p$ é falsa |
+| conjunção | $p \wedge q$ | $p$ e $q$ são verdadeiras |
+| disjunção | $p \vee q$ | ao menos uma é verdadeira |
+| implicação | $p \rightarrow q$ | $p$ é falsa ou $q$ é verdadeira |
+
+: Os conectivos da lógica clássica. {#tbl-nc-conectivos}
+
+A implicação merece atenção: $p \rightarrow q$ só é falsa quando $p$ é verdadeira e $q$, falsa. Por isso, equivale a $\neg p \vee q$.
+
+::: {#def-nc-principios}
+## Princípios da lógica clássica
+Para toda proposição $p$:
+
+- **identidade**: $p \rightarrow p$. Toda proposição implica a si mesma;
+- **terceiro excluído**: $p \vee \neg p$. De duas proposições contraditórias, ao menos uma é verdadeira;
+- **não contradição**: $\neg(p \wedge \neg p)$. De duas proposições contraditórias, ao menos uma é falsa.
+:::
+
+Juntos, os dois últimos dizem que cada proposição tem **exatamente um** de dois valores: o terceiro excluído proíbe que não tenha nenhum, e a não contradição, que tenha os dois.
+
+### Uma calculadora de fórmulas
+
+Uma fórmula que é verdadeira em todas as combinações de valores das suas letras chama-se **tautologia**. Para reconhecê-la, basta calcular a tabela inteira. O programa avalia fórmulas em notação **pós-fixa**, em que o
+operador vem depois dos operandos: $p \wedge q$ escreve-se `pq&`, e $\neg(p \wedge \neg p)$, `pp~&~`. A avaliação usa uma pilha: cada letra empilha o seu valor, e cada operador
+desempilha os operandos e empilha o resultado.
+
+O falso é representado por 0, e o verdadeiro, por 2; o valor do meio ficará reservado por enquanto. Com esses números, a conjunção é o menor dos dois valores, a disjunção é o maior, e a negação é
+$2 - v$.
+
+```{.c #nc-avalia}
+#include <stdio.h>
+
+#define F 0                      /* falso */
+#define A 1                      /* ambos: verdadeiro e falso */
+#define V 2                      /* verdadeiro */
+
+int menor(int a, int b) { return a < b ? a : b; }
+int maior(int a, int b) { return a > b ? a : b; }
+
+/* Valor da formula escrita em notacao pos-fixa. Letras: p, q, r.
+   Conectivos: ~ nao, & e, | ou, > implica.
+   val[0], val[1] e val[2] sao os valores de p, q e r. */
+int avalia(char *f, int val[]) {
+    int pilha[50], topo = 0, b;
+
+    for (; *f != '\0'; f++)
+        if (*f >= 'p' && *f <= 'r')
+            pilha[topo++] = val[*f - 'p'];
+        else if (*f == '~')
+            pilha[topo - 1] = 2 - pilha[topo - 1];
+        else {
+            b = pilha[--topo];
+            if (*f == '&')
+                pilha[topo - 1] = menor(pilha[topo - 1], b);
+            else if (*f == '|')
+                pilha[topo - 1] = maior(pilha[topo - 1], b);
+            else                 /* a > b e o mesmo que ~a | b */
+                pilha[topo - 1] = maior(2 - pilha[topo - 1], b);
+        }
+    return pilha[0];
+}
+```
+
+O programa mostra o valor de cada fórmula nas quatro combinações de $p$ e $q$, na ordem VV, VF, FV, FF:
+
+```{.c .executavel inclui="nc-avalia" entrada="pp> pp~| pp~&~ pp~& pq> fim"}
+//... incluir aqui avalia
+int main(void) {
+    char f[50];
+    int val[3] = {0}, v, cont[3];
+
+    while (scanf("%49s", f) == 1 && f[0] != 'f') {
+        cont[F] = cont[V] = 0;
+        printf("%-7s", f);
+        for (val[0] = V; val[0] >= F; val[0] -= 2)
+            for (val[1] = V; val[1] >= F; val[1] -= 2) {
+                v = avalia(f, val);
+                cont[v]++;
+                printf(" %c", v == V ? 'V' : 'F');
+            }
+        if (cont[F] == 0)
+            printf("  sempre verdadeira\n");
+        else if (cont[V] == 0)
+            printf("  sempre falsa\n");
+        else
+            printf("  depende de p e q\n");
+    }
+    return 0;
+}
+```
+
+::: {.content-hidden when-format="html:js"}
+A saída do programa para a entrada `pp> pp~| pp~&~ pp~& pq> fim`:
+
+```text
+pp>     V V V V  sempre verdadeira
+pp~|    V V V V  sempre verdadeira
+pp~&~   V V V V  sempre verdadeira
+pp~&    F F F F  sempre falsa
+pq>     V F V V  depende de p e q
+```
+:::
+
+As três primeiras são os princípios da @def-nc-principios. A quarta é uma **contradição**: a afirmação e a negação da mesma proposição, falsa em todos os casos. Uma teoria em que ela aparece como verdade não tem, pela lógica clássica, nenhum modelo possível.
+
+## Quando a informação se contradiz
+
+O robô não está sozinho. A @tbl-nc-exemplos traz outras situações em que a informação disponível não cabe em "verdadeiro ou falso".
+
+| Situação | O que se sabe | Tipo |
+|---|---|---|
+| dois sensores discordam | há sinal a favor e contra | contradição |
+| os dois sensores falham | não há sinal nenhum | indefinição |
+| comissão dividida sobre uma compra | votos a favor, contra e abstenções | contradição e indefinição |
+| dois cadastros com endereços diferentes | cada um afirma o seu | contradição |
+| "a sala está quente" a 26 graus | é verdade até certo ponto | gradação |
+
+: Informações que a lógica clássica não acomoda bem. {#tbl-nc-exemplos}
+
+Diante de sensores que discordam, há três saídas comuns, e as três têm custo. **Escolher um** e ignorar o outro joga fora informação, e talvez a melhor. **Ignorar os dois** joga fora mais ainda. **Parar tudo** até que a contradição se resolva é seguro, mas um
+sistema real pode ter milhares de registros e nunca estar livre delas.
+
+Há uma quarta: guardar as duas informações e continuar raciocinando com cuidado. A própria contradição é um dado. Ela diz que algo está errado com um dos sensores e que convém procurar uma terceira opinião. Para isso, porém, a lógica do programa não pode desmoronar.
+
+### Lógicas não clássicas
+
+Chamam-se **não clássicas** as lógicas que se afastam da clássica em algum ponto. Algumas **rejeitam** um princípio; outras apenas **acrescentam** recursos:
+
+- a lógica **intuicionista** não aceita o terceiro excluído como princípio geral;
+- as lógicas **polivalentes** admitem mais de dois valores, e a **difusa** (*fuzzy*) admite todos os números entre 0 e 1, o que serve para a sala a 26 graus;
+- a lógica **modal** conserva a clássica e acrescenta os operadores "é necessário" e "é possível";
+- a lógica **paraconsistente** não aceita que uma contradição permita concluir tudo.
+
+A última é a deste livro, e a sua marca é essa recusa. O que é, exatamente, "concluir tudo"?
+
+## Inconsistência e trivialidade
+
+### O argumento da explosão
+
+Suponha que a base contenha $p$, "a mesa está no lugar", e $\neg p$. Seja $q$ uma proposição qualquer, por exemplo "a porta está aberta". O raciocínio seguinte usa apenas regras aceitas pela lógica clássica:
+
+| Passo | Conclusão | Justificativa |
+|:--:|:---:|---------------|
+| 1 | $p$ | está na base |
+| 2 | $\neg p$ | está na base |
+| 3 | $p \vee q$ | de 1: se $p$ vale, "$p$ ou qualquer coisa" também vale |
+| 4 | $q$ | de 2 e 3: se uma das duas vale e não é $p$, só pode ser $q$ |
+
+: De uma contradição a uma conclusão qualquer. {#tbl-nc-explosao}
+
+Como $q$ era qualquer uma, tudo está provado. É o princípio da **explosão**, conhecido pela expressão latina *ex contradictione quodlibet*, "de uma contradição, qualquer coisa". O argumento é conhecido desde o século XII [@sep2026].
+
+O passo 4 usa uma regra com nome próprio, o **silogismo disjuntivo**: de $p \vee q$ e $\neg p$, conclui-se $q$. Ele parece impecável. Repare, porém, no que supõe: que $\neg p$ **exclui** $p$. Numa base em que os dois estão presentes, é justamente isso que não acontece.
+
+### Duas palavras que não são sinônimas
+
+Uma **teoria** é um conjunto de afirmações junto com tudo o que se deduz delas. As afirmações deduzidas são os seus **teoremas**.
+
+::: {#def-nc-trivial}
+## Teoria inconsistente e teoria trivial
+Uma teoria é **inconsistente** se tem entre os seus teoremas uma fórmula e a negação dela; caso contrário, é **consistente**. Uma teoria é **trivial** se **todas** as fórmulas da linguagem são teoremas; caso contrário, é **não trivial**.
+:::
+
+Toda teoria trivial é inconsistente, pois, se tudo é teorema, $p$ e $\neg p$ também são. Pela lógica clássica, vale o inverso, por causa da explosão: a menor contradição torna a teoria trivial. Por isso, quem só conhece a lógica clássica costuma tomar uma palavra pela outra.
+
+::: {#def-nc-paraconsistente}
+## Lógica paraconsistente
+Uma lógica é **paraconsistente** se nela uma teoria pode ser inconsistente sem ser trivial.
+:::
+
+A @fig-nc-teorias resume a diferença. Entre a teoria sem contradições e a teoria inútil, há um terreno que a lógica clássica não enxerga, e é nele que vivem as bases de dados reais.
+
+![Três tipos de teoria. A lógica clássica não admite o do meio.](images/nc-teorias.png){#fig-nc-teorias width=100% fig-alt="Três caixas lado a lado: consistente, inconsistente mas não trivial, e trivial. A lógica clássica permite a primeira e a terceira; uma lógica paraconsistente permite as três."}
+
+### Uma lógica de três valores
+
+Uma maneira simples de construir uma lógica paraconsistente é aceitar que uma proposição possa ser verdadeira e falsa **ao mesmo tempo**, segundo a informação que se tem. É o que faz a **lógica do paradoxo**, proposta por Asenjo e difundida por Priest [@asenjo1966; @priest1979]. Há três valores: F, só falsa; V, só verdadeira; e A, **ambos**. No
+nosso programa, A é o número 1, o do meio, e as contas não mudam:
+
+- a negação de A é $2 - 1 = 1$, isto é, A: se há sinal a favor e contra $p$, há sinal contra e a favor de $\neg p$;
+- a conjunção continua sendo o menor valor, e a disjunção, o maior.
+
+Falta definir o que é concluir. Uma fórmula é **aceita** quando é ao menos verdadeira, com valor A ou V.
+
+::: {#def-nc-consequencia}
+## Consequência lógica
+Uma conclusão **segue** de um conjunto de premissas se é aceita em toda interpretação em que todas as premissas são aceitas. Uma interpretação em que as premissas são aceitas e a conclusão não é um **contraexemplo**.
+:::
+
+Na lógica clássica, os valores são só F e V; na de três valores, F, A e V. O resto da definição é igual, e por isso uma só função serve para as duas: muda apenas o passo dos laços.
+
+```{.c #nc-segue}
+/* Procura uma interpretacao em que as n premissas sao aceitas
+   e a conclusao nao e. passo = 2: valores F e V (classica);
+   passo = 1: valores F, A e V. Devolve 1 se nao ha nenhuma. */
+int segue(char *prem[], int n, char *concl, int passo, int val[]) {
+    int i, ok;
+
+    for (val[0] = 0; val[0] <= 2; val[0] += passo)
+        for (val[1] = 0; val[1] <= 2; val[1] += passo)
+            for (val[2] = 0; val[2] <= 2; val[2] += passo) {
+                ok = 1;
+                for (i = 0; i < n; i++)
+                    if (avalia(prem[i], val) == F)
+                        ok = 0;
+                if (ok && avalia(concl, val) == F)
+                    return 0;    /* val e o contraexemplo */
+            }
+    return 1;
+}
+```
+
+Voltemos ao robô. A base contém $p$ e $\neg p$, dos sensores, e $q$, "a luz está acesa", sobre a qual ninguém discorda. A letra $r$ é "a porta está aberta", de que não se sabe nada:
+
+```{.c .executavel inclui="nc-avalia nc-segue"}
+//... incluir aqui avalia e segue
+int main(void) {
+    char *base[3] = {"p", "p~", "q"};
+    char *pergunta[6] = {"p", "p~", "q", "q~", "r", "r~"};
+    int i, val[3];
+
+    printf("base: p, p~, q\n");
+    printf("pergunta  classica  tres valores\n");
+    for (i = 0; i < 6; i++)
+        printf("%-8s  %-8s  %s\n", pergunta[i],
+               segue(base, 3, pergunta[i], 2, val) ? "sim" : "nao",
+               segue(base, 3, pergunta[i], 1, val) ? "sim" : "nao");
+    return 0;
+}
+```
+
+::: {.content-hidden when-format="html:js"}
+A saída do programa:
+
+```text
+base: p, p~, q
+pergunta  classica  tres valores
+p         sim       sim
+p~        sim       sim
+q         sim       sim
+q~        sim       nao
+r         sim       nao
+r~        sim       nao
+```
+:::
+
+Pela lógica clássica, a resposta é sempre sim: a teoria é trivial. Não existe interpretação que aceite $p$ e $\neg p$ e, sem nenhuma para examinar, a função não encontra contraexemplo. Com três valores, a contradição fica **contida**. O programa
+continua sabendo que os sensores discordam, que a luz está acesa e que nada sabe da porta. A teoria é inconsistente e não é trivial.
+
+### O preço
+
+Se a explosão deixou de valer, algum passo da @tbl-nc-explosao tem de falhar. Vamos testar várias regras nas duas lógicas:
+
+```{.c .executavel inclui="nc-avalia nc-segue"}
+//... incluir aqui avalia e segue
+void testa(char *nome, char *p1, char *p2, int n, char *concl) {
+    char *prem[2], letra[] = "FAV";
+    int val[3];
+
+    prem[0] = p1;
+    prem[1] = p2;
+    printf("%-24s %-9s", nome,
+           segue(prem, n, concl, 2, val) ? "vale" : "falha");
+    if (segue(prem, n, concl, 1, val))
+        printf("vale\n");
+    else
+        printf("falha com p = %c, q = %c\n",
+               letra[val[0]], letra[val[1]]);
+}
+
+int main(void) {
+    printf("%-24s classica tres valores\n", "");
+    testa("p e q, logo p", "pq&", "", 1, "p");
+    testa("p, logo p ou q", "p", "", 1, "pq|");
+    testa("nao nao p, logo p", "p~~", "", 1, "p");
+    testa("terceiro excluido", "", "", 0, "pp~|");
+    testa("nao contradicao", "", "", 0, "pp~&~");
+    testa("p e nao p, logo q", "p", "p~", 2, "q");
+    testa("p ou q, nao p, logo q", "pq|", "p~", 2, "q");
+    testa("p, p implica q, logo q", "p", "pq>", 2, "q");
+    return 0;
+}
+```
+
+::: {.content-hidden when-format="html:js"}
+A saída do programa:
+
+```text
+                         classica tres valores
+p e q, logo p            vale     vale
+p, logo p ou q           vale     vale
+nao nao p, logo p        vale     vale
+terceiro excluido        vale     vale
+nao contradicao          vale     vale
+p e nao p, logo q        vale     falha com p = A, q = F
+p ou q, nao p, logo q    vale     falha com p = A, q = F
+p, p implica q, logo q   vale     falha com p = A, q = F
+```
+:::
+
+O que há para observar:
+
+- o passo 3, de $p$ para $p \vee q$, continua valendo. Quem falha é o **silogismo disjuntivo**, com $p$ valendo A e $q$, F. É o que se suspeitava;
+- o terceiro excluído e a própria **não contradição** continuam sendo fórmulas sempre aceitas. Uma lógica pode ser paraconsistente e conservar $\neg(p \wedge \neg p)$; o que ela precisa abandonar é a explosão. Outras, como os sistemas de Newton da Costa, abandonam
+  também essa fórmula [@dacosta1974];
+- a última linha é a mais incômoda. "De $p$ e $p \rightarrow q$, conclui-se $q$", a regra chamada ***modus ponens***, também falha. Como $p \rightarrow q$ é $\neg p \vee q$, ela é o silogismo disjuntivo com outra roupa.
+
+Uma lógica sem *modus ponens* conclui pouco. Esse é o preço **desta** construção, e não de toda lógica paraconsistente: há sistemas que definem a implicação de outra forma e conservam a regra. É um dos motivos para existirem muitas lógicas paraconsistentes, e não uma só. A
+do @sec-anotada segue outro caminho: em vez de um valor a mais, cada proposição traz números que medem a evidência a favor e contra.
+
+## Breve história
+
+A ideia de que o princípio da não contradição pudesse ser discutido aparece, em trabalhos independentes, por volta de 1910, com o russo Nikolai Vasiliev e o polonês Jan Łukasiewicz. Eram análises críticas, e não ainda sistemas formais como os de hoje. A @tbl-nc-historia traz os marcos seguintes.
+
+| Ano | Quem | O quê |
+|:--:|--------|------------------|
+| 1910 | Vasiliev; Łukasiewicz | exame crítico do princípio da não contradição |
+| 1948 | Stanisław Jaśkowski | lógica discursiva, o primeiro cálculo proposicional paraconsistente [@jaskowski1948] |
+| 1963 | Newton da Costa | *Sistemas formais inconsistentes*, tese na Universidade Federal do Paraná [@dacosta1963] |
+| 1966 | Florencio Asenjo | cálculo de antinomias, base da lógica de três valores deste capítulo [@asenjo1966] |
+| 1976 | Francisco Miró Quesada | o nome "paraconsistente", a pedido de da Costa |
+| 1987 | V. S. Subrahmanian | programas lógicos com anotações quantitativas [@subrahmanian1987] |
+| 1999 | João Inácio da Silva Filho | métodos de interpretação da lógica anotada com dois valores [@silvafilho1999] |
+
+: Alguns marcos da lógica paraconsistente. {#tbl-nc-historia}
+
+O prefixo grego *para* quer dizer "ao lado de": ao lado da consistência, e não contra ela.
+
+A participação brasileira é central. Jaśkowski construiu um cálculo proposicional. Da Costa foi além e levou a ideia aos quantificadores, à igualdade e à teoria dos conjuntos, em sistemas que formam uma hierarquia e que deram origem a uma escola no país.
+
+Dessa escola saiu, com Subrahmanian, da Costa e Abe, a **lógica paraconsistente anotada** [@dacosta1991; @abe1992]. Ela nasceu perto da computação, e pesquisadores de engenharia, entre eles um dos autores deste livro, a levaram a sistemas de controle, robôs e redes elétricas
+[@silvafilho2008]. É ela que usaremos.
+
+Resta uma pergunta que a lógica, sozinha, não responde: existem contradições no próprio mundo ou só na nossa informação sobre ele? Da Costa sustentava que a questão é empírica e cabe às ciências decidir. Quem programa pode adiá-la. Os dois sensores discordam, e o robô precisa agir.
+
+## Exercícios
+
+1. Escreva em notação pós-fixa e classifique com o primeiro programa: (a) $(p \wedge q) \rightarrow p$; (b) $p \wedge (q \vee \neg q)$; (c) $(p \rightarrow q) \vee (q \rightarrow p)$. O resultado do item (c) o surpreende?
+2. Dê um exemplo de contradição e um de indefinição no cadastro de alunos de uma escola. O que o sistema deveria fazer em cada caso?
+3. Refaça a @tbl-nc-explosao para concluir "a mesa é azul" a partir de "chove" e "não chove".
+4. Uma teoria tem como teoremas todas as fórmulas, menos uma. Ela é trivial? E pode ser consistente?
+5. Monte à mão as tabelas de $\neg$, $\wedge$ e $\vee$ com os valores F, A e V. Em que casos o resultado é A?
+6. Mostre que, na lógica de três valores, se todas as letras de uma fórmula valem A, a fórmula vale A. Conclua que, sem premissas, nenhuma fórmula é recusada nessa interpretação.
+7. Acrescente à base do robô a regra "se a luz está acesa, a porta está aberta", $q \rightarrow r$. O que cada lógica responde sobre $r$? Explique a diferença.
+8. Escreva uma função que diga se uma base é trivial na lógica clássica. É preciso testar todas as fórmulas?
+9. Troque o critério de aceitação: uma fórmula só é aceita se vale V. O valor do meio passa a significar "nenhum dos dois". A explosão volta a valer? E o terceiro excluído?
+10. Defina outra implicação para três valores: $p \rightarrow q$ vale V se $p$ é F e, nos demais casos, vale o mesmo que $q$. Altere `avalia` e verifique se o *modus ponens* passa a valer. A lógica continua paraconsistente?

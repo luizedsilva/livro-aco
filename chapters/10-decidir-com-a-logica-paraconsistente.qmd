@@ -1,0 +1,399 @@
+# Decidir com a lógica paraconsistente {#sec-decisao}
+
+::: {.callout-note title="Objetivos do capítulo"}
+- Representar uma proposição como um ponto do quadrado unitário
+- Calcular os graus de certeza e de incerteza
+- Implementar o diagnóstico, que transforma dois graus em um de doze estados
+- Explicar como a especialidade muda o diagnóstico de um mesmo ponto
+:::
+
+<!-- Base: tese, seções 3.4.5 e 3.4.6 -->
+
+O robô do @sec-anotada terminou com duas proposições nas mãos. "A mesa está no lugar" tem crença 0,9 e descrença 0,8. "A peça está na garra", depois de uma nova medida, tem crença 0,7 e descrença 0,4. Ele precisa **agir**, e um motor não entende pares de números: entende "solte", "não solte", "procure outro sensor".
+
+A primeira proposição parece um caso de conflito. A segunda parece mais verdadeira do que falsa, mas não é uma certeza. Onde ficam as fronteiras? E quem as traça? Um robô que monta brinquedos pode soltar a peça com pouca evidência. Um que opera um disjuntor, não.
+
+Este capítulo constrói a função que toma essa decisão, `diagnostico`. É a mesma função que a formiga do @sec-formiga-paraconsistente chamará a cada passo.
+
+## O quadrado unitário
+
+Se cada proposição tem dois graus entre 0 e 1, ela é um **ponto** num quadrado de lado 1. É o losango do capítulo anterior, girado para que a crença $\mu$ fique no eixo horizontal, e a descrença $\lambda$, no vertical. Essa representação, chamada Quadrado Unitário do Plano Cartesiano (QUPC), e as regiões que usaremos vêm do trabalho de Martins [@martins2003; @martins2007].
+
+![O quadrado unitário, os quatro estados extremos e as duas proposições do robô.](images/dc-quadrado.png){#fig-dc-quadrado width=62% fig-alt="Quadrado com crença na horizontal e descrença na vertical. Os cantos são paracompleto, verdadeiro, falso e inconsistente. Duas diagonais marcam as linhas perfeitamente consistente e perfeitamente inconsistente."}
+
+Os cantos são os quatro estados extremos. As duas diagonais também têm nome:
+
+- a **linha perfeitamente consistente** liga F a V. Nela, $\mu + \lambda = 1$: o que falta de crença sobra em descrença, como numa probabilidade;
+- a **linha perfeitamente inconsistente** liga $\bot$ a $\top$. Nela, $\mu = \lambda$: há tanta evidência a favor quanto contra.
+
+Um ponto traz, portanto, duas informações diferentes. Uma é **para que lado** ele pende, V ou F. A outra é **quanto ele se afasta** da linha consistente, por excesso ou por falta de evidência.
+
+## Graus de certeza e de incerteza
+
+::: {#def-dc-graus}
+## Graus de certeza e de incerteza
+Para uma proposição com crença $\mu$ e descrença $\lambda$, o **grau de certeza** e o **grau de incerteza** são
+$$
+GC = \mu - \lambda, \qquad GI = \mu + \lambda - 1 .
+$$ {#eq-dc-graus}
+:::
+
+Os dois variam de $-1$ a $1$, e o sinal importa:
+
+| Estado | $(\mu; \lambda)$ | $GC$ | $GI$ | Leitura |
+|:--:|:----:|:--:|:--:|---------------|
+| V | $(1; 0)$ | $1$ | $0$ | certeza de que é verdade |
+| F | $(0; 1)$ | $-1$ | $0$ | certeza de que é falso |
+| $\top$ | $(1; 1)$ | $0$ | $1$ | evidência demais: conflito |
+| $\bot$ | $(0; 0)$ | $0$ | $-1$ | evidência de menos: ignorância |
+
+: Os graus nos quatro extremos. {#tbl-dc-extremos}
+
+Caminhar em direção a F faz o grau de certeza **descer** até $-1$. Isso não é incerteza: um ponto perto de F dá uma resposta tão firme quanto um ponto perto de V.
+
+Para a mesa, $GC = 0{,}9 - 0{,}8 = 0{,}1$ e $GI = 0{,}9 + 0{,}8 - 1 = 0{,}7$: quase nenhuma certeza e muito conflito. Para a peça, $GC = 0{,}3$ e $GI = 0{,}1$.
+
+### Os dois graus competem
+
+Não é possível ter muita certeza e muita incerteza ao mesmo tempo. Para todo ponto do quadrado,
+$$
+|GC| + |GI| \leq 1 .
+$$ {#eq-dc-limite}
+
+Vejamos o caso em que os dois são positivos. Então $|GC| + |GI| = (\mu - \lambda) + (\mu + \lambda - 1) = 2\mu - 1$, que não passa de 1, pois $\mu \leq 1$. Os outros três casos são parecidos e dão $1 - 2\mu$, $2\lambda - 1$ e $1 - 2\lambda$. A desigualdade parece um detalhe, mas é ela que garantirá, logo adiante, que o diagnóstico nunca fique dividido entre dois estados.
+
+## O algoritmo de diagnóstico
+
+### Os quatro estados extremos
+
+A ideia é fixar limites. Se $|GC|$ é grande, há certeza, e o estado é V ou F, conforme o sinal. Se $|GI|$ é grande, há incerteza, e o estado é $\top$ ou $\bot$. Com o limite 0,5 para os dois:
+
+- $GC \geq 0{,}5$: **V**;
+- $GC \leq -0{,}5$: **F**;
+- $GI \geq 0{,}5$: $\top$;
+- $GI \leq -0{,}5$: $\bot$.
+
+Pode um ponto cumprir duas dessas condições? Pela @eq-dc-limite, só se $|GC|$ e $|GI|$ valerem exatamente 0,5. Isso ocorre em apenas quatro pontos, os meios dos lados do quadrado, e neles a ordem dos testes desempata em favor de V e F.
+
+### As regiões do centro
+
+Sobra um losango no centro, em que nada chega ao limite. Ali o ponto não está em nenhum estado, mas **tende** a algum. Para descrever essas tendências, os quatro pontos de fronteira ganham nomes:
+
+| Ponto | Símbolo | Nome |
+|:----:|:----:|--------|
+| $(1; 0{,}5)$ | qV | quase-verdade |
+| $(0{,}5; 1)$ | qF | quase-falso |
+| $(0; 0{,}5)$ | q¬V | quase-não-verdade |
+| $(0{,}5; 0)$ | q¬F | quase-não-falso |
+
+: Os pontos notáveis do centro. {#tbl-dc-notaveis}
+
+O losango se divide em oito triângulos, e com os quatro estados extremos são **doze regiões**, mostradas na @fig-dc-regioes. O nome "V → qV" se lê "verdade tendendo a quase-verdade".
+
+![As doze regiões do quadrado unitário, com limites iguais a 0,5.](images/dc-regioes.png){#fig-dc-regioes width=70% fig-alt="Quadrado dividido em quatro triângulos nos cantos, com os estados V, F, inconsistente e paracompleto, e oito triângulos menores no centro, com as tendências."}
+
+Para achar o triângulo, bastam duas perguntas. Os **sinais** de $GC$ e $GI$ dizem em qual dos quatro quadradinhos centrais o ponto está. E a **comparação** entre $|GC|$ e $|GI|$ diz se domina a certeza (V ou F) ou a incerteza ($\top$ ou $\bot$).
+
+### O programa
+
+A função já recebe um terceiro parâmetro, `eps`, que explicaremos na próxima seção. Com `eps` igual a 0,5, todos os limites valem 0,5.
+
+```{.c #dc-diag}
+#include <stdio.h>
+
+#define TOL 1e-9                 /* folga de arredondamento */
+
+double modulo(double x) { return x < 0 ? -x : x; }
+
+double certeza(double mu, double la) { return mu - la; }
+double incerteza(double mu, double la) { return mu + la - 1; }
+
+/* Estado de uma proposicao com crenca mu e descrenca la.
+   eps: grau de especialidade, de 0 a 1.
+   I = inconsistente, P = paracompleto, ~ = nao */
+char *diagnostico(double mu, double la, double eps) {
+    double gc = certeza(mu, la), gi = incerteza(mu, la);
+    int domina;
+
+    if (gc >= eps - TOL)        return "V";
+    if (gc <= -eps + TOL)       return "F";
+    if (gi >= 1 - eps - TOL)    return "I";
+    if (gi <= -(1 - eps) + TOL) return "P";
+    if (modulo(gc) < TOL && modulo(gi) < TOL)
+        return "?";
+    /* regioes centrais: quem esta mais perto do seu limite? */
+    domina = modulo(gc) * (1 - eps) > modulo(gi) * eps + TOL;
+    if (gc > -TOL && gi > -TOL) return domina ? "V->qV" : "I->qV";
+    if (gi > -TOL)              return domina ? "F->qF" : "I->qF";
+    if (gc < -TOL)              return domina ? "F->q~V" : "P->q~V";
+    return domina ? "V->q~F" : "P->q~F";
+}
+```
+
+Vamos diagnosticar alguns pontos. As duas proposições do robô estão na segunda e na terceira linhas:
+
+```{.c .executavel inclui="dc-diag" entrada="0.9 0.1\n0.9 0.8\n0.7 0.4\n0.2 0.1\n0.4 0.8\n0.5 0.5\n0.7 0.2\n-1 -1"}
+//... incluir aqui diag
+int main(void) {
+    double mu, la;
+
+    printf("  mu    la     GC     GI   estado\n");
+    while (scanf("%lf %lf", &mu, &la) == 2 && mu >= 0)
+        printf("%.2f  %.2f  %5.2f  %5.2f   %s\n", mu, la,
+               certeza(mu, la), incerteza(mu, la),
+               diagnostico(mu, la, 0.5));
+    return 0;
+}
+```
+
+::: {.content-hidden when-format="html:js"}
+A saída do programa:
+
+```text
+  mu    la     GC     GI   estado
+0.90  0.10   0.80   0.00   V
+0.90  0.80   0.10   0.70   I
+0.70  0.40   0.30   0.10   V->qV
+0.20  0.10   0.10  -0.70   P
+0.40  0.80  -0.40   0.20   F->qF
+0.50  0.50   0.00   0.00   ?
+0.70  0.20   0.50  -0.10   V
+```
+:::
+
+A mesa está em I, o estado inconsistente: o robô deve procurar outro sensor. A peça está em V → qV: pende para a verdade, sem alcançá-la. Cada estado pode ser ligado a uma ação:
+
+| Diagnóstico | Ação do robô |
+|--------|------------------|
+| V | solta a peça |
+| F | não solta e recolhe o braço |
+| $\top$ | consulta outro sensor, para resolver o conflito |
+| $\bot$ | melhora os sensores que tem: limpa a lente, aumenta a potência |
+| tendência a V ou F | aproxima-se devagar e mede de novo |
+| tendência a $\top$ ou $\bot$ | para e mede de novo |
+
+: Uma política possível para o robô. {#tbl-dc-acoes}
+
+A tabela é uma escolha de projeto, e não uma consequência da lógica. A lógica separa as situações. O que fazer em cada uma é com o engenheiro.
+
+::: {.callout-warning title="Cuidado com a fronteira"}
+Na última linha da entrada, $GC = 0{,}7 - 0{,}2$ é 0,5, e o estado é V. Mas, em `double`, a conta dá 0,49999999999999994, e um teste `gc >= 0.5` falharia. Por isso o programa usa a folga `TOL`. Sem ela, um mesmo ponto poderia receber diagnósticos diferentes conforme a maneira de escrever a conta.
+:::
+
+O programa seguinte diagnostica uma grade inteira e desenha o quadrado com letras. Compare com a @fig-dc-regioes:
+
+```{.c .executavel inclui="dc-diag" entrada="0.5"}
+//... incluir aqui diag
+/* V, F, I, P: estados extremos; minusculas: tendencias */
+int main(void) {
+    double eps;
+    char *d;
+    int i, j;
+
+    scanf("%lf", &eps);
+    for (i = 20; i >= 0; i--) {
+        printf(i % 10 == 0 ? "%4.1f " : "     ", i / 20.0);
+        for (j = 0; j <= 20; j++) {
+            d = diagnostico(j / 20.0, i / 20.0, eps);
+            if (d[1] == '\0')
+                printf(" %c", d[0]);
+            else
+                printf(" %c", d[0] - 'A' + 'a');
+        }
+        printf("\n");
+    }
+    printf("%9.1f%20.1f%20.1f\n", 0.0, 0.5, 1.0);
+    return 0;
+}
+```
+
+::: {.content-hidden when-format="html:js"}
+A saída para ε = 0,5:
+
+```text
+ 1.0  F F F F F F F F F F F I I I I I I I I I I
+      F F F F F F F F F F i I I I I I I I I I I
+      F F F F F F F F F f i i I I I I I I I I I
+      F F F F F F F F f f i i i I I I I I I I I
+      F F F F F F F f f f i i i i I I I I I I I
+      F F F F F F f f f f i i i i i I I I I I I
+      F F F F F f f f f f i i i i i i I I I I I
+      F F F F f f f f f f i i i i i i i I I I I
+      F F F f f f f f f f i i i i i i i i I I I
+      F F f f f f f f f f i i i i i i i i i I I
+ 0.5  F p p p p p p p p p ? i i i i i i i i i V
+      P P p p p p p p p p p v v v v v v v v V V
+      P P P p p p p p p p p v v v v v v v V V V
+      P P P P p p p p p p p v v v v v v V V V V
+      P P P P P p p p p p p v v v v v V V V V V
+      P P P P P P p p p p p v v v v V V V V V V
+      P P P P P P P p p p p v v v V V V V V V V
+      P P P P P P P P p p p v v V V V V V V V V
+      P P P P P P P P P p p v V V V V V V V V V
+      P P P P P P P P P P p V V V V V V V V V V
+ 0.0  P P P P P P P P P P V V V V V V V V V V V
+      0.0                 0.5                 1.0
+```
+:::
+
+Troque a entrada por `0.25` ou por `0.8` e veja o que acontece com as regiões. É disso que trata a próxima seção.
+
+## A terceira variável: especialidade
+
+O limite 0,5 é razoável, mas não é sagrado. Diante da mesma radiografia, com sinais a favor e contra uma fratura, um médico experiente se decide, e um estudante pede mais exames. As evidências são iguais. Muda **quanto se exige delas** para decidir.
+
+Martins incluiu essa ideia na lógica como uma terceira variável, o **grau de especialidade** $\varepsilon$, entre 0 e 1 [@martins2003]. A lógica passa a ser chamada LPA3v, e o diagnóstico, a depender de $(\mu, \lambda, \varepsilon)$.
+
+::: {#def-dc-diagnostico}
+## Diagnóstico com especialidade
+Dado $\varepsilon$ entre 0 e 1, uma proposição está no estado:
+
+- **V**, se $GC \geq \varepsilon$;
+- **F**, se $GC \leq -\varepsilon$;
+- $\top$, se $GI \geq 1 - \varepsilon$;
+- $\bot$, se $GI \leq -(1 - \varepsilon)$.
+
+Se nenhuma condição vale, o ponto está em uma das oito regiões centrais: domina a certeza se $\dfrac{|GC|}{\varepsilon} > \dfrac{|GI|}{1 - \varepsilon}$, e a incerteza em caso contrário.
+:::
+
+O limite da certeza é $\varepsilon$, e o da incerteza é $1 - \varepsilon$. Quando um cresce, o outro diminui. Como a soma dos dois é 1, a @eq-dc-limite continua a garantir que os estados não se sobreponham.
+
+A comparação da região central mede cada grau em relação **ao seu próprio limite**. No programa, ela aparece multiplicada, `|gc| * (1 - eps) > |gi| * eps`, para não dividir por zero quando $\varepsilon$ é 0 ou 1.
+
+::: {.callout-important title="Neste livro, ε pequeno é o especialista"}
+Com $\varepsilon = 0$, qualquer diferença entre crença e descrença basta para decidir: é o **especialista**. Com $\varepsilon = 1$, só o ponto perfeito $(1; 0)$ é aceito como verdade, e quase tudo é dúvida: é o **neófito**.
+
+Martins usa as mesmas regiões com a leitura oposta: lá, $\varepsilon = 1$ é o especialista, de quem só se aceitam respostas firmes, e $\varepsilon = 0$ é o neófito, a quem se permite opinar com qualquer evidência. A tese que deu origem a este livro inverteu os papéis, para que a experiência da formiga aumente a sua disposição de decidir, e nós a seguimos. As contas não mudam. Ao ler outros textos, confira qual das leituras está em uso.
+:::
+
+### Um mesmo ponto, vários diagnósticos
+
+Tomemos o ponto $(0{,}9; 0{,}4)$, em que $GC = 0{,}5$ e $GI = 0{,}3$, e variemos $\varepsilon$:
+
+```{.c .executavel inclui="dc-diag" entrada="0.9 0.4"}
+//... incluir aqui diag
+int main(void) {
+    double mu, la;
+    int k;
+
+    scanf("%lf %lf", &mu, &la);
+    printf("GC = %.2f, GI = %.2f\n", certeza(mu, la),
+           incerteza(mu, la));
+    for (k = 0; k <= 10; k++)
+        printf("eps = %.1f   %s\n", k / 10.0,
+               diagnostico(mu, la, k / 10.0));
+    return 0;
+}
+```
+
+::: {.content-hidden when-format="html:js"}
+A saída para o ponto (0,9; 0,4):
+
+```text
+GC = 0.50, GI = 0.30
+eps = 0.0   V
+eps = 0.1   V
+eps = 0.2   V
+eps = 0.3   V
+eps = 0.4   V
+eps = 0.5   V
+eps = 0.6   V->qV
+eps = 0.7   I
+eps = 0.8   I
+eps = 0.9   I
+eps = 1.0   I
+```
+:::
+
+Até $\varepsilon = 0{,}5$, a certeza basta, e o estado é V. Em 0,6, não basta mais, e resta uma tendência. A partir de 0,7, o limite da incerteza caiu para 0,3, e o mesmo ponto é uma contradição. A @fig-dc-especialidade mostra três desses momentos: o ponto não se move; são as regiões que passam por ele.
+
+![O cubo unitário e o seu corte para três valores de ε. O ponto é sempre (0,9; 0,4).](images/dc-especialidade.png){#fig-dc-especialidade width=100% fig-alt="Em cima, três cubos com um plano colorido na altura ε igual a 0,25, 0,5 e 0,75. Embaixo, os quadrados correspondentes. As regiões V e F encolhem e as regiões inconsistente e paracompleto crescem."}
+
+Repare no caso do meio: o ponto está **exatamente na fronteira** de V. Como a definição usa $\geq$, a fronteira pertence ao estado extremo.
+
+::: {.simulador tipo="quadrado" valores="0.9 0.4 0.5"}
+**O quadrado unitário.** Arraste o ponto ou use os controles. Ao mudar a especialidade ε,
+as regiões se deformam e o mesmo par (μ, λ) pode receber outro diagnóstico.
+:::
+
+### O cubo
+
+Com três variáveis, a figura completa é um **cubo**: $\mu$ e $\lambda$ na base e $\varepsilon$ na altura. Fixar $\varepsilon$ é cortar o cubo por um plano horizontal, e cada corte é um quadrado como os anteriores.
+
+No simulador, escolha "os quatro" em "sólido". Cada estado extremo ocupa um **tetraedro**. O de V, por exemplo, cobre metade da base e se estreita até o canto $(1; 0)$ no topo. Os de $\top$ e $\bot$ fazem o contrário. O que sobra entre os quatro, um quinto tetraedro, é a região das tendências.
+
+::: {.simulador tipo="cubo" valores="0.9 0.4 0.25" delta="2"}
+**O cubo unitário.** A especialidade ε é a altura do plano. Arraste para girar o cubo,
+varie ε e veja as regiões mudarem. Em "sólido", aparece tudo o que cada estado ocupa no cubo.
+:::
+
+### Quanto se decide
+
+Que fração do quadrado cada tipo de estado ocupa? As regiões V e F são triângulos retângulos com catetos $1 - \varepsilon$. Juntas, têm área $(1 - \varepsilon)^2$. Do mesmo modo, $\top$ e $\bot$ somam $\varepsilon^2$. O centro fica com o resto:
+$$
+1 - (1 - \varepsilon)^2 - \varepsilon^2 = 2\,\varepsilon\,(1 - \varepsilon) .
+$$ {#eq-dc-areas}
+
+O programa confere a conta, contando pontos numa grade:
+
+```{.c .executavel inclui="dc-diag"}
+//... incluir aqui diag
+#define N 500                    /* N x N pontos no quadrado */
+
+int main(void) {
+    int i, j, k, vf, ip;
+    double eps;
+    char *d;
+
+    printf(" eps   V ou F   I ou P   centro\n");
+    for (k = 0; k <= 4; k++) {
+        eps = k / 4.0;
+        vf = ip = 0;
+        for (i = 0; i < N; i++)
+            for (j = 0; j < N; j++) {
+                d = diagnostico((i + 0.5) / N, (j + 0.5) / N, eps);
+                if (d[1] == '\0') {
+                    if (d[0] == 'V' || d[0] == 'F') vf++;
+                    else if (d[0] != '?') ip++;
+                }
+            }
+        printf("%.2f   %5.1f%%   %5.1f%%   %5.1f%%\n", eps,
+               100.0 * vf / N / N, 100.0 * ip / N / N,
+               100.0 * (N * N - vf - ip) / N / N);
+    }
+    return 0;
+}
+```
+
+::: {.content-hidden when-format="html:js"}
+A saída do programa:
+
+```text
+ eps   V ou F   I ou P   centro
+0.00   100.0%     0.0%     0.0%
+0.25    56.4%     6.3%    37.3%
+0.50    25.1%    25.1%    49.8%
+0.75     6.3%    56.4%    37.3%
+1.00     0.0%   100.0%     0.0%
+```
+:::
+
+Os valores ficam próximos dos da fórmula. As pequenas diferenças vêm dos pontos da grade que caem sobre as fronteiras.
+
+Nos extremos, não há centro. O especialista absoluto, com $\varepsilon = 0$, decide sempre V ou F, como na lógica clássica. O neófito absoluto quase nunca decide. Entre os dois, $\varepsilon$ funciona como um botão que regula a disposição de decidir.
+
+É esse botão que daremos à formiga. No começo da busca, ela é neófita: desconfia da própria evidência e explora. À medida que as iterações passam, $\varepsilon$ diminui, e ela se torna especialista. Aperte "Variar ε" no cubo e veja o plano descer: é o que acontecerá com a colônia no @sec-formiga-paraconsistente.
+
+## Exercícios
+
+1. Calcule $GC$ e $GI$ e dê o estado, com $\varepsilon = 0{,}5$, de: (a) $(0{,}8; 0{,}1)$; (b) $(0{,}3; 0{,}9)$; (c) $(0{,}6; 0{,}5)$; (d) $(0{,}2; 0{,}2)$.
+2. Escreva $\mu$ e $\lambda$ em função de $GC$ e $GI$. Que ponto tem $GC = 0{,}2$ e $GI = -0{,}4$?
+3. Demonstre os outros três casos da @eq-dc-limite.
+4. O que acontece com $GC$ e com $GI$ quando a proposição é negada pela @eq-an-negacao? E pela @eq-an-complemento? Qual das duas negações preserva o diagnóstico de conflito?
+5. Para o ponto $(0{,}7; 0{,}4)$, determine à mão os valores de $\varepsilon$ em que o estado é V e aqueles em que é $\top$. Confira com o terceiro programa.
+6. Generalize o exercício anterior: mostre que, se $GC > 0$, o estado é V exatamente quando $\varepsilon \leq GC$.
+7. Suponha que a crença seja sempre $\mu = 1$. Que estados podem ocorrer, para $\varepsilon$ entre 0 e 1? Escreva a condição para V em função de $\lambda$ e $\varepsilon$. Guarde a resposta: ela voltará no próximo capítulo.
+8. Retire a folga `TOL` da função, substituindo-a por 0, e conte em quantos pontos da grade de passo 0,01 o diagnóstico muda, com $\varepsilon = 0{,}5$.
+9. Escreva um programa que receba as leituras de dois sensores, reúna-as pelo supremo e imprima a ação da @tbl-dc-acoes.
+10. Para que valor de $\varepsilon$ a região central é a maior possível? Que fração do quadrado ela ocupa? Interprete o resultado.
+11. Um alarme de incêndio e um filtro de mensagens indesejadas usam `diagnostico`. Que valor de $\varepsilon$ você escolheria em cada caso, e que ação daria a $\top$? Justifique pelo custo de cada tipo de erro.

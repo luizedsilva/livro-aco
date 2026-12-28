@@ -1,0 +1,67 @@
+{
+  "titulo": "Inteligência de Bando",
+  "subtitulo": "Colônia de formigas e lógica paraconsistente, com códigos em C e Python",
+  "slug": "livro-aco",
+  "autores": ["Luiz Eduardo da Silva", "Germano Lambert Torres"],
+  "motor": "c",
+  "simuladores": true,
+  "partes": [
+    {"titulo": "Otimização e heurísticas", "capitulos": [
+      {"titulo": "Problemas de otimização", "id": "otimizacao", "fonte": "tese, seções 2.1, 5.1 e 6.1",
+       "objetivos": ["Formular um problema de otimização", "Distinguir domínio discreto de contínuo", "Explicar por que a força bruta não basta"],
+       "secoes": ["Um roteiro para seis cidades", "Espaço de busca, restrições e função objetivo", "O caixeiro viajante", "Força bruta e explosão combinatória", "Problemas difíceis"]},
+      {"titulo": "Heurísticas e busca local", "id": "heuristicas", "fonte": "tese, seções 2.1.1 e 2.1.2",
+       "objetivos": ["Implementar o vizinho mais próximo", "Melhorar uma rota com 2-opt", "Reconhecer um ótimo local"],
+       "secoes": ["Vizinho mais próximo", "Busca local e 2-opt", "Ótimos locais", "O que é uma metaheurística"]},
+      {"titulo": "Das formigas ao algoritmo", "id": "formigas", "fonte": "tese, seção 2.2",
+       "objetivos": ["Explicar a estigmergia", "Simular o experimento da ponte dupla"],
+       "secoes": ["Comunicação pelo ambiente", "O experimento da ponte dupla", "Realimentação positiva", "Evaporação"]}
+    ]},
+    {"titulo": "Otimização por colônia de formigas", "capitulos": [
+      {"titulo": "Ant System", "id": "ant-system", "fonte": "tese, seções 2.3, 2.3.1, 2.3.2 e 4.2",
+       "objetivos": ["Calcular a probabilidade de escolha", "Atualizar o feromônio", "Implementar o Ant System"],
+       "secoes": ["A metaheurística ACO", "Construção de soluções", "Atualização do feromônio", "Acompanhamento em seis cidades"]},
+      {"titulo": "Variantes da colônia de formigas", "id": "variantes", "fonte": "tese, seção 2.3.3",
+       "objetivos": ["Comparar as principais variantes", "Implementar o MAX-MIN Ant System"],
+       "secoes": ["Estratégia elitista e por ranking", "Ant Colony System", "MAX-MIN Ant System", "Colônia com busca local"]},
+      {"titulo": "Convergência, parâmetros e experimentos", "id": "experimentos", "fonte": "tese, seções 4.3, 4.3.1 e 4.3.2",
+       "objetivos": ["Medir a convergência da colônia", "Comparar algoritmos probabilísticos com rigor"],
+       "secoes": ["Diversificação e intensificação", "Medidas de convergência", "Escolha de parâmetros", "Como comparar dois algoritmos"]},
+      {"titulo": "Formigas no domínio contínuo", "id": "continuo", "fonte": "tese, seções 6.1, 6.3 e 6.3.1",
+       "objetivos": ["Explicar o arquivo de soluções", "Implementar o ACO para variáveis reais"],
+       "secoes": ["Da tabela de feromônio à densidade", "O arquivo de soluções", "Escolha e amostragem", "Tratamento de restrições"]}
+    ]},
+    {"titulo": "Lógica paraconsistente", "capitulos": [
+      {"titulo": "Contradição e lógicas não clássicas", "id": "nao-classicas", "fonte": "tese, seções 3.1 a 3.3 e início da 3.4",
+       "objetivos": ["Enunciar os princípios da lógica clássica", "Distinguir teoria inconsistente de teoria trivial"],
+       "secoes": ["Princípios da lógica clássica", "Quando a informação se contradiz", "Inconsistência e trivialidade", "Breve história"]},
+      {"titulo": "Lógica paraconsistente anotada", "id": "anotada", "fonte": "tese, seções 3.4.1 a 3.4.4",
+       "objetivos": ["Interpretar uma proposição anotada", "Operar com reticulados"],
+       "secoes": ["Reticulados", "Proposições anotadas", "Anotação com dois valores", "Conectivos"]},
+      {"titulo": "Decidir com a lógica paraconsistente", "id": "decisao", "fonte": "tese, seções 3.4.5 e 3.4.6",
+       "objetivos": ["Calcular graus de certeza e de incerteza", "Implementar o diagnóstico", "Explicar o efeito da especialidade"],
+       "secoes": ["O quadrado unitário", "Graus de certeza e de incerteza", "O algoritmo de diagnóstico", "A terceira variável: especialidade"]}
+    ]},
+    {"titulo": "A formiga paraconsistente", "capitulos": [
+      {"titulo": "A formiga paraconsistente", "id": "formiga-paraconsistente", "fonte": "tese, seções 4.1 a 4.3",
+       "objetivos": ["Combinar a colônia com a lógica paraconsistente", "Avaliar o efeito do híbrido na convergência"],
+       "secoes": ["A decisão da formiga como evidência", "Especialidade ao longo das iterações", "Acompanhamento em seis cidades", "Resultados e limites"]},
+      {"titulo": "Restabelecimento de redes elétricas", "id": "restabelecimento", "fonte": "tese, capítulo 5",
+       "objetivos": ["Modelar uma rede radial como árvore", "Aplicar a colônia à escolha de chaves"],
+       "secoes": ["Quando falta energia", "A rede como grafo", "Feromônio nas chaves", "Resultados"]},
+      {"titulo": "Despacho econômico de carga", "id": "despacho", "fonte": "tese, seções 6.2, 6.3.2 e 6.4",
+       "objetivos": ["Formular o despacho econômico", "Verificar a viabilidade de uma solução", "Aplicar o ACO contínuo"],
+       "secoes": ["Dividir a carga entre geradores", "Ponto de válvula", "Restrições e penalidades", "Três e treze geradores"]},
+      {"titulo": "Modelar um problema novo", "id": "modelagem", "fonte": "tese, capítulo 7, e material novo",
+       "objetivos": ["Modelar um problema para a colônia de formigas", "Reconhecer quando usar outro método"],
+       "secoes": ["Um roteiro de modelagem", "Mochila e roteamento", "Quando não usar formigas", "Questões em aberto"]}
+    ]}
+  ],
+  "apendices": [{"titulo": "Notação e parâmetros"}, {"titulo": "Respostas dos exercícios"}],
+  "fonte": "tese de doutorado do autor",
+  "origem": "Este livro nasceu da tese de doutorado de Luiz Eduardo da Silva, orientada por Germano Lambert Torres e Luiz Eduardo Borges da Silva, que propôs a formiga paraconsistente.",
+  "sobre_titulo": "Sobre os autores",
+  "site": "https://luizedsilva.github.io/livro-aco",
+  "repositorio": "https://github.com/luizedsilva/livro-aco",
+  "publicar": false
+}

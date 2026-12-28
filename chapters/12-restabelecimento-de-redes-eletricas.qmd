@@ -1,0 +1,628 @@
+# Restabelecimento de redes elétricas {#sec-restabelecimento}
+
+::: {.callout-note title="Objetivos do capítulo"}
+- Modelar uma rede radial como árvore
+- Calcular o fluxo em cada linha e descobrir as sobrecargas
+- Aplicar a colônia à escolha de chaves
+- Decidir quando uma busca exaustiva basta
+:::
+
+<!-- Base: tese, capítulo 5 -->
+
+Uma árvore cai sobre um cabo, e um bairro fica no escuro. O cabo vai levar horas para ser consertado. Mas a rede tem outros caminhos: linhas prontas, desligadas por uma chave aberta, à espera de um dia como este. O operador pode fechar uma delas e religar o bairro por outro lado.
+
+O problema é que a nova linha já atende outros bairros. Se a carga somada passar do que ela suporta, a proteção desarma, e em vez de um bairro no escuro haverá três. O operador precisa, então, **transferir** parte da carga para uma terceira linha: abrir uma chave aqui, fechar outra ali. Quais chaves? E em quantas operações, se cada uma custa tempo?
+
+Este é o problema do **restabelecimento** de uma rede de distribuição. Ele tem a forma dos problemas deste livro: um conjunto finito de escolhas, uma restrição que não se pode violar e um custo a reduzir. O que muda é que não há rota nem distância. Vamos ver o que a formiga percorre quando não há caminho.
+
+## Quando falta energia
+
+A rede de distribuição leva energia de uma **fonte**, a subestação, até as **barras**, onde estão as cargas. As **linhas** ligam as barras. Algumas têm uma chave, de um destes tipos:
+
+- **NF**, normalmente fechada: conduz na operação normal e pode ser aberta;
+- **NA**, normalmente aberta: não conduz na operação normal e pode ser fechada. É a linha de reserva.
+
+![A rede de doze barras. O número junto de cada barra é a sua carga; o de cada linha, o fluxo. Toda linha suporta 10. Quadrado cheio: chave fechada; vazio: chave aberta.](images/re-passos.png){#fig-re-passos width=100% fig-alt="Quatro desenhos da mesma rede. No normal, três ramos saem da fonte com fluxos 6, 7 e 6. Com a falha na linha 1–2, as barras 2 a 5 ficam apagadas. Ao fechar 3–7, a linha 1–6 passa a levar 13. Ao abrir 7–8 e fechar 9–12, os fluxos são 9 e 10."}
+
+A @fig-re-passos mostra a rede que usaremos. Dela saem três ramos, com fluxos 6, 7 e 6. A linha 1–2 falha, e as barras 2, 3, 4 e 5 perdem energia (b). Fechar a chave 3–7 religa todas, mas o ramo do meio passa a levar 13, e o limite é 10 (c). Abrir 7–8 retira dele as barras 8 e 9, e fechar 9–12 as entrega ao ramo de baixo (d). Com **três** operações, toda a carga está atendida, e nenhuma linha passa do limite.
+
+Uma solução precisa cumprir três condições [@watanabe2005]:
+
+1. **rede radial**: há um único caminho da fonte a cada barra;
+2. **capacidade da fonte**: a carga total não passa do que a fonte fornece;
+3. **capacidade das linhas**: nenhuma linha leva mais do que suporta.
+
+Entre as soluções que as cumprem, queremos a que atende mais carga com menos operações.
+
+::: {.simulador tipo="rede" valores="1 2"}
+**Seja o operador.** Clique em uma chave (quadrado) para abri-la ou fechá-la e tente religar a rede sem passar de 10 em nenhuma linha. Troque a falha: a da linha 1–10 pede cinco operações.
+:::
+
+### O que fica de fora
+
+O modelo é simples de propósito. As cargas se somam sem perdas, e a queda de tensão não é verificada. Todas as barras têm a mesma prioridade, quando um hospital deveria vir primeiro. Uma chave manual, que exige uma equipe na rua, custa o mesmo que uma automática. E não há geração espalhada pela rede.
+
+Também a **ordem** importa na prática. Entre a primeira e a segunda operação da @fig-re-passos, há uma sobrecarga. Um operador abriria 7–8 antes de fechar 3–7. A solução é a mesma: o que se busca aqui é o **conjunto** de chaves, e a ordem de execução é um segundo problema.
+
+## A rede como grafo
+
+As barras são vértices, e as linhas ligadas, arestas. A condição de rede radial diz que esse grafo é uma **árvore**, com a fonte na raiz. Uma árvore com $n$ vértices tem $n - 1$ arestas, e daí sai um resultado útil.
+
+::: {#thm-re-impar}
+## O número de operações
+Se uma falha tira uma linha de serviço, e a rede volta a ser uma árvore com todas as barras, o número de operações é ímpar: fecham-se $k$ chaves NA e abrem-se $k - 1$ chaves NF.
+:::
+
+::: {.proof}
+A rede normal tem $n - 1$ linhas ligadas. A falha tira uma. Fechar $k$ chaves e abrir $a$ leva a $n - 2 + k - a$ linhas. Para ser de novo uma árvore com $n$ vértices, esse número precisa valer $n - 1$. Logo, $a = k - 1$, e o total é $k + a = 2k - 1$, que é ímpar.
+:::
+
+Assim, toda solução pode ser montada **alternando**: fecha uma NA, abre uma NF, fecha outra NA, e assim por diante. É desse modo que a formiga a construirá.
+
+### Uma conta antes de procurar
+
+Na falha da linha 1–2, sobram dois ramos, cada um com capacidade 10. Juntos, levam 20, e a carga total é 19. Pode haver solução, mas com folga de apenas 1. Se a carga fosse 21, nenhuma combinação de chaves serviria, e procurá-la seria perda de tempo. A soma das capacidades que saem da fonte dá, de graça, uma condição **necessária**. Ela também antecipa a dificuldade: quanto menor a folga, menos soluções.
+
+### A árvore em um vetor
+
+O programa guarda, para cada barra $v$, a barra anterior no caminho até a fonte, `pai[v]`. Uma busca em largura a partir da fonte preenche o vetor. A barra a que ela não chega fica com 0: está sem energia.
+
+```{.c #re-rede}
+#include <stdio.h>
+
+#define NB 12                    /* barras; a barra 1 e a fonte */
+#define NL 15                    /* linhas */
+
+/* tipo da linha: 0 = sem chave, 1 = chave NF, 2 = chave NA */
+int de[NL]   = {1,2,3,4, 1,6,7,8, 1,10,11, 5,3, 9, 8};
+int para[NL] = {2,3,4,5, 6,7,8,9, 10,11,12, 9,7, 12, 11};
+int tipo[NL] = {0,1,1,1, 0,1,1,1, 0,1,1, 2,2, 2, 2};
+int carga[NB + 1] = {0, 0,3,1,1,1, 1,2,2,2, 1,4,1};
+int capacidade = 10;             /* a mesma em todas as linhas */
+
+int ligada[NL];                  /* a linha conduz? */
+int pai[NB + 1], fluxo[NB + 1];  /* pai 0: barra sem energia */
+int ordem[NB + 1], energizadas;
+int pior;                        /* barra abaixo da linha pior */
+
+/* Rede normal: so as linhas com chave NA ficam desligadas */
+void redenormal(void) {
+    int l;
+    for (l = 0; l < NL; l++)
+        ligada[l] = tipo[l] != 2;
+}
+
+/* Numero da linha entre a e b, ou -1 */
+int acha(int a, int b) {
+    int l;
+    for (l = 0; l < NL; l++)
+        if ((de[l] == a && para[l] == b) ||
+            (de[l] == b && para[l] == a))
+            return l;
+    return -1;
+}
+```
+
+Para saber o fluxo em cada linha, é preciso somar toda a carga que está **depois** dela. A busca em largura visita primeiro as barras próximas da fonte. Percorrendo a mesma ordem de trás para a frente, cada barra já tem sua soma pronta quando a entrega ao pai:
+
+```{.c #re-fluxo}
+/* Percorre a arvore em largura, a partir da fonte */
+void percorre(void) {
+    int i, l, v, w;
+
+    for (v = 1; v <= NB; v++)
+        pai[v] = 0;
+    pai[1] = 1;
+    ordem[0] = 1;
+    energizadas = 1;
+    for (i = 0; i < energizadas; i++) {
+        v = ordem[i];
+        for (l = 0; l < NL; l++) {
+            if (!ligada[l] || (de[l] != v && para[l] != v))
+                continue;
+            w = de[l] + para[l] - v;         /* a outra ponta */
+            if (pai[w] == 0) {
+                pai[w] = v;
+                ordem[energizadas++] = w;
+            }
+        }
+    }
+}
+
+/* Soma as cargas das folhas para a fonte. Devolve o excesso
+   total e guarda em pior a linha mais sobrecarregada. */
+int sobrecarga(void) {
+    int i, v, excesso = 0;
+
+    percorre();
+    pior = 0;
+    for (v = 1; v <= NB; v++)
+        fluxo[v] = carga[v];
+    for (i = energizadas - 1; i > 0; i--) {
+        v = ordem[i];
+        fluxo[pai[v]] += fluxo[v];
+        if (fluxo[v] > capacidade) {
+            excesso += fluxo[v] - capacidade;
+            if (pior == 0 || fluxo[v] >= fluxo[pior])
+                pior = v;
+        }
+    }
+    return excesso;
+}
+```
+
+Cada barra tem uma só linha acima dela. Por isso, `fluxo[v]` pode guardar o fluxo da linha entre `pai[v]` e `v`, sem outra tabela.
+
+O programa seguinte simula o operador. A entrada traz a falha e as operações, e termina com `0 0`:
+
+```{.c .executavel inclui="re-rede re-fluxo" entrada="1 2\n3 7\n7 8\n9 12\n0 0"}
+//... incluir aqui a rede e o fluxo
+void mostra(void) {
+    int v, soma = 0, total = 0, excesso = sobrecarga();
+    for (v = 2; v <= NB; v++) {
+        total += carga[v];
+        if (pai[v] != 0)
+            soma += carga[v];
+    }
+    printf("  atendida %3.0f%%", 100.0 * soma / total);
+    for (v = 2; v <= NB; v++)
+        if (pai[v] == 1)
+            printf("   1-%d: %d", v, fluxo[v]);
+    printf(excesso > 0 ? "   SOBRECARGA\n" : "\n");
+}
+
+int main(void) {
+    int a, b, l;
+
+    redenormal();
+    printf("rede normal          ");
+    mostra();
+    scanf("%d %d", &a, &b);                  /* a falha */
+    ligada[acha(a, b)] = 0;
+    printf("falha em %2d-%-2d       ", a, b);
+    mostra();
+    while (scanf("%d %d", &a, &b) == 2 && a > 0) {
+        l = acha(a, b);
+        ligada[l] = !ligada[l];
+        printf("%s %2d-%-2d         ",
+               ligada[l] ? "fecha " : "abre  ", a, b);
+        mostra();
+    }
+    return 0;
+}
+```
+
+::: {.content-hidden when-format="html:js"}
+A saída para a falha na linha 1–2:
+
+```text
+rede normal            atendida 100%   1-2: 6   1-6: 7   1-10: 6
+falha em  1-2          atendida  68%   1-6: 7   1-10: 6
+fecha   3-7            atendida 100%   1-6: 13   1-10: 6   SOBRECARGA
+abre    7-8            atendida  79%   1-6: 9   1-10: 6
+fecha   9-12           atendida 100%   1-6: 9   1-10: 10
+```
+:::
+
+## Buscar tudo
+
+Antes de chamar as formigas, façamos a pergunta do @sec-heuristicas: quantas soluções há? Uma sequência fecha $k$ das chaves NA e abre $k - 1$ das NF. Aqui há 4 NA e 8 NF. Com três operações, são no máximo $\binom{4}{2} \cdot 8 = 48$ combinações.
+
+E nem todas fazem sentido. Duas observações cortam quase tudo:
+
+- a NA a fechar deve ter uma ponta **com** energia e outra **sem**. Se as duas têm, forma-se um ciclo; se nenhuma tem, nada se religa;
+- a NF a abrir deve estar na linha sobrecarregada ou **abaixo** dela. Só assim a operação alivia a sobrecarga.
+
+```{.c #re-candidatas}
+/* A linha l liga uma barra com energia a uma sem? */
+int fronteira(int l) {
+    return (pai[de[l]] == 0) != (pai[para[l]] == 0);
+}
+
+/* A linha l esta na sobrecarga ou abaixo dela? */
+int notrecho(int l) {
+    int v = pai[para[l]] == de[l] ? para[l] : de[l];
+    while (v != pior && v != 1)
+        v = pai[v];
+    return v == pior;
+}
+
+int usada[NL];                   /* chaves ja operadas */
+
+/* Chaves que podem ser operadas agora. fechar = 1: as NA que
+   religam a area apagada; 0: as NF que aliviam a sobrecarga */
+int candidatas(int fechar, int c[]) {
+    int l, n = 0;
+    for (l = 0; l < NL; l++) {
+        if (usada[l])
+            continue;
+        if (fechar && tipo[l] == 2 && fronteira(l))
+            c[n++] = l;
+        if (!fechar && tipo[l] == 1 && ligada[l] && notrecho(l))
+            c[n++] = l;
+    }
+    return n;
+}
+```
+
+A segunda regra é uma simplificação. Abrir uma chave **acima** da sobrecarga também mudaria a rede, e a regra descarta esse caminho. Conferimos o preço dela com uma busca sem a regra, nesta rede e na rede grande do fim do capítulo: o número mínimo de operações foi sempre o mesmo.
+
+Com isso, a busca exaustiva é uma recursão. Ela tenta primeiro todas as sequências de uma operação, depois as de três, e para no primeiro tamanho que tiver solução:
+
+```{.c .executavel inclui="re-rede re-fluxo re-candidatas"}
+//... incluir aqui a rede, o fluxo e as candidatas
+int seq[9], minimo, solucoes, avaliacoes;
+
+void mostrasequencia(int n) {
+    int i;
+    for (i = 0; i < n; i++)
+        printf(" %s %d-%d", i % 2 ? "abre" : "fecha",
+               de[seq[i]], para[seq[i]]);
+}
+
+/* Tenta todas as sequencias de ate max operacoes */
+void busca(int k, int max) {
+    int c[NL], n, i, l;
+
+    percorre();
+    if (k % 2 == 1)
+        sobrecarga();                        /* acha a linha pior */
+    n = candidatas(k % 2 == 0, c);
+    for (i = 0; i < n; i++) {
+        l = c[i];
+        ligada[l] = !ligada[l];
+        usada[l] = 1;
+        seq[k] = l;
+        if (k % 2 == 1)                      /* abriu uma NF */
+            busca(k + 1, max);
+        else {                               /* fechou uma NA */
+            avaliacoes++;
+            if (sobrecarga() == 0) {
+                minimo = k + 1;
+                if (solucoes++ == 0)
+                    mostrasequencia(k + 1);
+            } else if (k + 2 < max)
+                busca(k + 1, max);
+        }
+        ligada[l] = !ligada[l];
+        usada[l] = 0;
+    }
+}
+
+int main(void) {
+    int falha, max;
+
+    for (falha = 0; falha < NL; falha++) {
+        if (tipo[falha] == 2)
+            continue;
+        printf("%2d-%-2d:", de[falha], para[falha]);
+        redenormal();
+        ligada[falha] = 0;
+        solucoes = avaliacoes = 0;
+        for (max = 1; max <= 7 && solucoes == 0; max += 2)
+            busca(0, max);
+        printf("  (%d, %d, %d)\n", minimo,
+               solucoes, avaliacoes);
+    }
+    return 0;
+}
+```
+
+::: {.content-hidden when-format="html:js"}
+A saída traz, para cada falha, a primeira solução encontrada e, entre parênteses, o número de operações, de soluções e de avaliações:
+
+```text
+ 1-2 : fecha 3-7 abre 7-8 fecha 9-12  (3, 2, 22)
+ 2-3 : fecha 5-9  (1, 2, 2)
+ 3-4 : fecha 5-9  (1, 1, 1)
+ 4-5 : fecha 5-9  (1, 1, 1)
+ 1-6 : fecha 3-7 abre 7-8 fecha 9-12  (3, 4, 42)
+ 6-7 : fecha 5-9 abre 8-9 fecha 8-11  (3, 8, 42)
+ 7-8 : fecha 5-9  (1, 3, 3)
+ 8-9 : fecha 5-9  (1, 2, 2)
+ 1-10: fecha 9-12 abre 8-9 fecha 5-9 abre 11-12 fecha 8-11  (5, 6, 85)
+10-11: fecha 8-11 abre 8-9 fecha 5-9  (3, 1, 16)
+11-12: fecha 9-12  (1, 1, 1)
+```
+:::
+
+As onze falhas têm solução, e a mais difícil, a da linha 1–10, exige cinco operações e 85 avaliações. A contagem é de **sequências**: as mesmas chaves em ordens diferentes contam mais de uma vez.
+
+O problema é classificado como NP-completo [@toune2002], e isso assusta. Mas a classificação fala de redes que crescem sem limite, não desta. Voltaremos a esse ponto com números.
+
+## Feromônio nas chaves
+
+Agora, a colônia. No caixeiro viajante, o feromônio ficava nas arestas, porque a solução era uma sequência de arestas. Aqui, a solução é um conjunto de **chaves**, e é nelas que ele fica [@silva2010]:
+
+| | Caixeiro viajante | Restabelecimento |
+|---|---|---|
+| componente da solução | aresta | chave |
+| feromônio $\tau$ | em cada aresta | em cada chave, NA ou NF |
+| vizinhança | cidades não visitadas | chaves permitidas neste momento |
+| restrição | visitar cada cidade uma vez | rede radial, sem sobrecarga |
+| custo | comprimento | número de operações |
+
+: Do caixeiro viajante ao restabelecimento. {#tbl-re-modelo}
+
+A formiga começa com a rede em falha e repete:
+
+1. escolhe uma chave NA na fronteira entre a parte acesa e a apagada e a fecha;
+2. calcula os fluxos. Se não há sobrecarga, terminou;
+3. escolhe uma chave NF no trecho sobrecarregado e a abre, o que apaga uma parte da rede. Volta ao passo 1.
+
+Se a sequência passa do tamanho máximo, a formiga desiste.
+
+### Como comparar soluções ruins
+
+Uma formiga que falhou também deve receber uma nota. Do contrário, enquanto nenhuma acertar, a colônia não aprende nada. O custo é o número de operações, se a rede ficou boa; é 100 mais o excesso de carga, se sobrou sobrecarga; e é 1000, se alguma barra ficou apagada. Qualquer solução viável vence qualquer inviável, e, entre as inviáveis, vence a menos carregada.
+
+### A informação heurística
+
+No caixeiro viajante, a distância orienta a formiga desde o início. Qual é a "distância" de uma chave? A tese usa, para as chaves NF, a proximidade da fonte:
+$$
+\eta_i = \max_j s_j - s_i + 1,
+$$ {#eq-re-heuristica}
+em que $s_i$ é o número de linhas entre a chave $i$ e a fonte. Chaves perto da fonte transferem mais carga de uma vez.
+
+Nossa regra do trecho sobrecarregado já é uma informação heurística, e mais direta: em vez de dar peso menor às chaves inúteis, ela as elimina. O programa a seguir usa só essa regra, sem $\eta$. Na rede grande, compararemos as duas.
+
+### A decisão paraconsistente
+
+Na escolha da chave NF, entra a formiga do @sec-formiga-paraconsistente. A crença é 1. A descrença vem da posição da segunda melhor chave entre a pior e a melhor (@eq-fp-descrenca), agora com a atração $\tau^\alpha$. Se $\lambda \leq (t/N)^\delta$, a formiga abre a melhor chave; se não, sorteia. Usamos $\alpha = 2$ e $\delta = 4$, os valores da tese. Com $\delta$ alto, a lógica só decide nas últimas iterações.
+
+### O depósito
+
+O feromônio começa em 1 e fica entre 0,01 e 1. A cada iteração, todas as chaves perdem a fração $\rho$, e as da melhor sequência recebem $\rho$ de volta. Uma chave que esteja sempre na melhor solução tende a 1; uma que nunca esteja, a 0,01. Manter o feromônio num intervalo fixo, que não depende da escala do custo, é a ideia do *hyper-cube framework* [@blum2004], usado também por Watanabe no restabelecimento [@watanabe2005].
+
+```{.c #re-formiga}
+#include <math.h>
+#define M 10                     /* formigas */
+#define MAXOP 7                  /* maximo de operacoes */
+
+double tau[NL];                  /* feromonio de cada chave */
+int seq[MAXOP], nseq;            /* operacoes da formiga */
+int melhorseq[MAXOP], nmelhor;
+double melhor;
+unsigned long semente = 1;
+
+double sorteio(void) {
+    semente = (semente * 1103515245UL + 12345UL) % 2147483648UL;
+    return semente / 2147483648.0;
+}
+
+/* Escolhe entre n chaves. limite: maior descrenca que ainda
+   permite seguir direto; negativo desliga a logica */
+int escolhe(int c[], int n, double limite) {
+    double x = -1, z = -1, y = 1e30, t, soma = 0, r;
+    int i, m = 0;
+
+    for (i = 0; i < n; i++) {
+        t = tau[c[i]] * tau[c[i]];           /* alfa = 2 */
+        soma += t;
+        if (t > x) {
+            z = x;
+            x = t;
+            m = i;
+        } else if (t > z)
+            z = t;
+        if (t < y)
+            y = t;
+    }
+    if (n > 1 && x > y && (z - y) / (x - y) <= limite)
+        return c[m];
+    r = sorteio() * soma;
+    for (i = 0; i < n - 1; i++) {
+        r -= tau[c[i]] * tau[c[i]];
+        if (r < 0)
+            break;
+    }
+    return c[i];
+}
+
+void opera(int l) {
+    ligada[l] = !ligada[l];
+    usada[l] = 1;
+    seq[nseq++] = l;
+}
+
+/* Uma formiga: fecha uma NA; se houver sobrecarga, abre uma NF
+   e repete. Devolve o custo da solucao. */
+double constroi(int falha, double limite) {
+    int c[NL], n, l, excesso;
+
+    redenormal();
+    ligada[falha] = 0;
+    for (l = 0; l < NL; l++)
+        usada[l] = 0;
+    nseq = 0;
+    percorre();
+    while (1) {
+        n = candidatas(1, c);
+        if (n == 0)
+            return 1000;                     /* nao religou tudo */
+        opera(escolhe(c, n, -1));
+        excesso = sobrecarga();
+        if (excesso == 0)
+            return nseq;
+        if (nseq + 2 > MAXOP)
+            return 100 + excesso;
+        n = candidatas(0, c);
+        if (n == 0)
+            return 100 + excesso;
+        opera(escolhe(c, n, limite));
+        percorre();
+    }
+}
+
+/* So as chaves da melhor sequencia recebem deposito */
+void atualiza(double rho) {
+    int i, l;
+    for (l = 0; l < NL; l++)
+        tau[l] *= 1 - rho;
+    for (i = 0; i < nmelhor; i++)
+        tau[melhorseq[i]] += rho;
+    for (l = 0; l < NL; l++)
+        if (tau[l] < 0.01)
+            tau[l] = 0.01;
+}
+
+void colonia(int falha, int iteracoes, double delta, double rho) {
+    int t, k, i, l;
+    double custo;
+
+    for (l = 0; l < NL; l++)
+        tau[l] = 1;
+    melhor = 1e30;
+    for (t = 1; t <= iteracoes; t++) {
+        for (k = 0; k < M; k++) {
+            custo = constroi(falha,
+                             pow((double) t / iteracoes, delta));
+            if (custo < melhor) {
+                melhor = custo;
+                nmelhor = nseq;
+                for (i = 0; i < nseq; i++)
+                    melhorseq[i] = seq[i];
+            }
+        }
+        atualiza(rho);
+    }
+}
+```
+
+O programa executa a colônia cem vezes. A entrada traz a falha e o número de iterações:
+
+```{.c .executavel inclui="re-rede re-fluxo re-candidatas re-formiga" entrada="1 10 10"}
+//... incluir aqui a rede, o fluxo, as candidatas e a colonia
+int main(void) {
+    int a, b, iteracoes, r, i, certas = 0;
+
+    scanf("%d %d %d", &a, &b, &iteracoes);
+    for (r = 1; r <= 100; r++) {
+        semente = r * 7919;
+        colonia(acha(a, b), iteracoes, 4, 0.1);
+        if (r == 1 || (melhor < 100 && certas == 0)) {
+            printf("custo %.0f:", melhor);
+            for (i = 0; i < nmelhor; i++)
+                printf(" %s %d-%d", i % 2 ? "abre" : "fecha",
+                       de[melhorseq[i]], para[melhorseq[i]]);
+            printf("\n");
+        }
+        if (melhor < 100)
+            certas++;
+    }
+    printf("%d de 100 execucoes restabelecem a rede\n", certas);
+    return 0;
+}
+```
+
+::: {.content-hidden when-format="html:js"}
+A saída para a falha na linha 1–10, com 10 iterações:
+
+```text
+custo 5: fecha 8-11 abre 11-12 fecha 9-12 abre 8-9 fecha 5-9
+100 de 100 execucoes restabelecem a rede
+```
+:::
+
+Com dez iterações de dez formigas, as cem execuções restabelecem a rede na falha mais difícil. Troque 10 iterações por 3, e são 86. É um bom resultado, mas repare na conta: cem formigas, com várias avaliações cada uma, contra as **85** da busca exaustiva. Nesta rede, a colônia trabalha mais para saber menos, já que não prova que cinco é o mínimo.
+
+## Resultados
+
+### Uma rede de 201 barras
+
+O teste da tese usa uma rede de distribuição com 201 barras e 239 linhas, das quais 39 têm chave NA e 37, chave NF [@ramirez1998]. Três linhas saem da fonte, e a capacidade de cada linha é 7983. A carga total é 15195.
+
+<!-- Revisar: confirmar em Ramirez-Rosado e Bernal-Agustin (1998) a origem dos dados do arquivo sep201.lin, a unidade das cargas e se a rede pode ser distribuída com o livro. -->
+
+![A rede de 201 barras com a falha na linha 1–91 e uma das soluções. A fonte é o quadrado.](images/re-201.png){#fig-re-201 width=100% fig-alt="Mapa da rede. A falha, em vermelho, apaga 40 barras à esquerda. Duas linhas verdes mostram as chaves fechadas, 19–57 e 20–56, e uma laranja, a chave aberta, 20–48."}
+
+Refizemos os oito testes da tese com um programa independente. As cargas atendidas durante a falha coincidem, e as oito soluções são radiais, religam todas as barras e não têm sobrecarga:
+
+| Falha | Atendida | Fecha | Abre | Operações | Mínimo |
+|:-----|:----:|:-------------|:---------|:---:|:---:|
+| 1–91 | 82,6% | 19–57, 20–56 | 20–48 | 3 | 3 |
+| 1–91 | 82,6% | 58–76, 19–57, 20–56 | 72–76, 20–48 | 5 | 3 |
+| 1–122 | 54,5% | 126–177, 58–76 | 117–121 | 3 | 3 |
+| 1–122 | 54,5% | 2–19, 126–177 | 117–121 | 3 | 3 |
+| 1–189 | 62,9% | 126–177, 58–76 | 117–121 | 3 | 3 |
+| 12–201 | 86,8% | 2–9 | | 1 | 1 |
+| 19–32 | 93,9% | 19–43 | | 1 | 1 |
+| 56–148 | 99,2% | 126–127 | | 1 | 1 |
+
+: As soluções da tese. A última coluna, nova, é o mínimo encontrado pela busca exaustiva. {#tbl-re-tese}
+
+Sete das oito são ótimas. A segunda, de cinco operações, a própria tese aponta como menos qualificada.
+
+A tese observa que a falha 1–91 foi a mais difícil. Agora podemos dizer por quê. Perdida essa linha, as outras duas que saem da fonte levam no máximo $2 \times 7983 = 15966$, e a carga é 15195: a folga é de 5%. Das 27417 combinações de três operações, só **duas** resolvem a falha. Para a falha 1–122, são oito.
+
+### A busca exaustiva, de novo
+
+Com as regras da fronteira e do trecho, quanto custa resolver **todas** as falhas possíveis dessa rede? São 200 linhas em serviço, e a busca precisou de 3147 cálculos de fluxo **no total**, uma fração de segundo. Em 192 falhas, uma operação basta; em 6, são necessárias três; em 2, uma barra de ponta não tem caminho alternativo.
+
+É uma lição que vale mais que o algoritmo. O que tornou o problema fácil foi o **modelo**: a árvore, a alternância das chaves, as duas regras. Depois dele, para esta rede e uma falha por vez, a colônia não é necessária.
+
+### Como a colônia se sai
+
+Mesmo assim, uma instância com ótimo conhecido é o lugar certo para medir a colônia. Fizemos 500 execuções na falha 1–91, com 30 formigas e 10 iterações, como na tese, mas $\rho = 0{,}1$ no lugar de 0,01, e contamos quantas chegam a três operações:
+
+| Chaves NF consideradas | Heurística $\eta$ | Roleta | Paraconsistente | Sem feromônio |
+|:--------------|:-----------|:----:|:-----:|:-----:|
+| todas | nenhuma | 92% | 92% | 67% |
+| todas | perto da fonte | 69% | 54% | 37% |
+| todas | longe da fonte | 99% | 97% | 79% |
+| só o trecho sobrecarregado | nenhuma | 99% | 97% | 78% |
+
+: Execuções que encontram o ótimo na falha 1–91, em 500. {#tbl-re-variantes}
+
+Três observações:
+
+- **O feromônio ajuda.** Na última coluna, as chaves são sorteadas sem aprendizado, com o mesmo número de formigas, e o acerto cai em todas as linhas.
+- **A heurística pode atrapalhar.** Preferir chaves perto da fonte (@eq-re-heuristica) parecia razoável, mas aqui piora o resultado. As duas soluções ótimas abrem a chave 20–48, a 15 linhas da fonte, mais longe que a maioria das outras, e um peso errado custa mais que peso nenhum. Na falha 1–122, a mesma heurística não prejudica.
+- **A lógica paraconsistente não melhorou o acerto** nesta configuração. Ela fica igual à roleta ou um pouco abaixo. É coerente com o @sec-formiga-paraconsistente: com apenas 10 iterações e $\rho = 0{,}1$, a convergência já é rápida, e apressá-la não rende.
+
+<!-- Revisar: a tese não compara com a roleta nem com a versão sem feromônio; estes números são novos (cap12-experimento.py). -->
+
+A forma da descrença, por outro lado, importa muito. Refizemos o teste com o numerador $x - z$, que toma um empate por certeza. Na primeira linha da tabela, o acerto cai de 92% para **36%**. A colônia se agarra à primeira chave que recebe depósito.
+
+### Quando a folga acaba
+
+Para ver a colônia em um caso em que ela faça falta, apertamos o problema: a capacidade das linhas cai de 7983 para 7800. A folga da falha 1–91 desce de 5% para 2,7%, e nenhuma solução de três operações sobrevive. O mínimo passa a cinco.
+
+| Operações | Combinações possíveis | Com as duas regras |
+|:---:|-----:|------:|
+| 1 | 39 | 4 |
+| 3 | 27.417 | 239 |
+| 5 | 6.086.574 | 12.174 |
+| 7 | 639.090.270 | 605.189 |
+
+: O tamanho da busca na falha 1–91. A segunda coluna conta conjuntos de chaves; a terceira, os cálculos de fluxo feitos até aquele tamanho. {#tbl-re-tamanho}
+
+Cada par de operações a mais multiplica o trabalho por cerca de cinquenta. A busca com regras ainda resolve o caso de cinco, com 12174 cálculos. A colônia com 30 formigas e 40 iterações acerta em 98% das execuções, e a melhor solução aparece, em média, depois de 2 mil cálculos. Sem feromônio, o acerto é de 78%, e são mais de 4 mil.
+
+<!-- Revisar: a linha de 7 operações da tabela foi medida com capacidade 7600, em que não há solução. -->
+
+É aqui que a colônia começa a compensar. Com sete ou nove operações, várias falhas ao mesmo tempo ou uma rede de milhares de barras, a busca exaustiva deixa de caber no tempo do operador. A colônia dá uma boa resposta em um tempo que se conhece de antemão, sem garantir que seja a melhor.
+
+### O que podemos afirmar
+
+- As oito soluções da tese são válidas, e sete têm o número mínimo de operações.
+- Para uma falha por vez, nesta rede, uma busca exaustiva bem podada é mais rápida que a colônia e prova o ótimo.
+- O feromônio nas chaves funciona: a colônia aprende, e o ganho sobre o sorteio é grande.
+- Não medimos ganho da decisão paraconsistente sobre a roleta neste problema.
+
+No próximo capítulo, as escolhas deixam de ser chaves abertas ou fechadas. Dividir a carga entre geradores é um problema de valores contínuos, e a colônia volta à forma do @sec-continuo.
+
+## Exercícios
+
+1. Na rede da @fig-re-passos, resolva à mão a falha da linha 1–6. Confira no simulador.
+2. Dê a outra solução de três operações para a falha da linha 1–2 e calcule os fluxos nas linhas 1–6 e 1–10.
+3. A falha da linha 1–2 pode ser resolvida com uma operação? Percorra as chaves NA possíveis e mostre o que cada uma causa.
+4. Mostre que, se duas linhas falham ao mesmo tempo e a rede volta a ser uma árvore completa, o número de operações é par.
+5. Aumente a carga da barra 5 de 1 para 3. Sem executar nada, diga em que falhas a condição necessária das capacidades já garante que não há solução. Confira com o programa: alguma outra falha também fica sem solução? Por quê?
+6. Escreva uma função que receba um conjunto de operações e encontre uma ordem de execução sem sobrecarga em nenhum passo intermediário, aceitando que barras fiquem apagadas por um momento. Sempre existe uma?
+7. Altere `notrecho` para aceitar qualquer chave NF ligada. Quantas avaliações a busca exaustiva passa a fazer em cada falha? O mínimo muda?
+8. No programa da colônia, troque o limite por $-1$ e compare com a versão paraconsistente na falha da linha 1–10, com 3 iterações. A diferença resiste a um teste de permutação?
+9. Dê uma prioridade a cada barra e mude o custo das soluções que deixam barras apagadas, para proteger o hospital da barra 12.
+10. Associe a cada chave um tempo de operação: 1 minuto para as automáticas e 30 para as manuais. Reescreva o custo. A melhor solução muda?
+11. A linha 2–3 tem chave, e a linha 1–2 não tem. Como isso muda o que o operador pode fazer se o defeito for na **barra** 2, e não em uma linha? Modele a falha de uma barra e diga que carga não pode ser religada.
+12. Altere a busca exaustiva para receber duas falhas ao mesmo tempo e compare com a colônia.

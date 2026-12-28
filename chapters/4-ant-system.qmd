@@ -1,0 +1,644 @@
+# Ant System {#sec-ant-system}
+
+::: {.callout-note title="Objetivos do capítulo"}
+- Descrever a metaheurística ACO e as suas três operações
+- Calcular a probabilidade de uma formiga escolher cada cidade
+- Atualizar o feromônio, com evaporação e depósito
+- Implementar o Ant System em C e acompanhar a execução em seis cidades
+- Reconhecer o efeito de $\alpha$, $\beta$ e $\rho$ na busca
+:::
+
+<!-- Base: tese, seções 2.3, 2.3.1, 2.3.2 e 4.2 -->
+
+Uma entregadora precisa visitar seis endereços e voltar ao ponto de partida. A heurística
+do vizinho mais próximo (@sec-heuristicas) dá uma resposta imediata: vá sempre ao endereço
+mais perto entre os que faltam. O problema é que ela decide uma vez só e nunca aprende. Se
+a primeira escolha for ruim, a rota inteira paga por ela, e repetir o cálculo amanhã dá a
+mesma rota ruim.
+
+As formigas do @sec-formigas também decidem com informação local, mas deixam no caminho uma
+marca que muda as decisões seguintes. Este capítulo junta as duas ideias: várias formigas
+artificiais constroem rotas inteiras, quem faz uma rota curta deixa mais feromônio, e a
+próxima rodada de formigas decide com base na distância **e** no que as anteriores deixaram.
+O resultado é o **Ant System**, o primeiro algoritmo de colônia de formigas, proposto por
+Marco Dorigo na sua tese de doutorado [@dorigo1992] e apresentado depois com Maniezzo e
+Colorni [@dorigo1996].
+
+## A metaheurística ACO
+
+::: {#def-aco}
+## Otimização por colônia de formigas
+A **otimização por colônia de formigas** (em inglês, *Ant Colony Optimization*, ou **ACO**)
+é uma metaheurística em que agentes simples, as **formigas**, constroem soluções passo a
+passo num grafo. Cada passo é um sorteio que combina uma informação sobre o problema com o
+**feromônio**, uma memória numérica que a colônia inteira lê e modifica [@dorigo2004].
+:::
+
+Para usá-la, representamos o problema por um grafo. No caixeiro viajante, os vértices são
+as cidades, e a aresta $(i, j)$ tem o comprimento $d_{ij}$. Uma solução é um **ciclo
+hamiltoniano**: um percurso que passa uma vez por cada cidade e volta à primeira. A
+@tbl-as-analogia mostra o que cada parte da colônia real vira no algoritmo.
+
+| Na natureza | No algoritmo |
+|---|---|
+| formiga | uma solução em construção e a lista das cidades já visitadas |
+| trilha de feromônio | um número $\tau_{ij}$ em cada aresta do grafo |
+| evaporação | multiplicação de todo $\tau_{ij}$ por um número menor que 1 |
+| caminho curto, percorrido mais vezes | rota curta, que recebe um depósito maior |
+
+: Da colônia de formigas ao algoritmo. {#tbl-as-analogia}
+
+A analogia tem limites. A formiga artificial tem memória, pois precisa saber por onde
+passou; enxerga a distância até as cidades vizinhas; e só deposita feromônio depois de
+terminar a rota, quando já sabe o comprimento dela.
+
+O algoritmo repete três operações até uma condição de parada, que pode ser um número de
+iterações, um tempo máximo ou uma qualidade desejada:
+
+```text
+inicialize o feromônio
+enquanto a condição de parada não for satisfeita faça
+    cada formiga constrói uma solução
+    melhore as soluções com uma busca local      (opcional)
+    atualize o feromônio
+fim-enquanto
+devolva a melhor solução encontrada
+```
+
+A melhor solução é guardada à parte. Nada garante que a última iteração seja a melhor: as
+formigas sorteiam os seus caminhos, e uma rota excelente pode aparecer cedo e não se
+repetir. A busca local, como o 2-opt do @sec-heuristicas, fica fora deste capítulo para que
+se veja o que a colônia faz sozinha.
+
+O Ant System é uma forma de preencher esse esquema. Ele define como a formiga escolhe a
+próxima cidade e como o feromônio é atualizado.
+
+## Construção de soluções
+
+Cada formiga começa numa cidade sorteada e, a cada passo, escolhe uma cidade ainda não
+visitada. Duas informações pesam na escolha de ir de $i$ para $j$:
+
+- o **feromônio** $\tau_{ij}$, o que a colônia aprendeu sobre a aresta. Muda durante a
+  execução;
+- a **visibilidade** $\eta_{ij} = 1/d_{ij}$, o que o problema diz sobre a aresta: cidades
+  próximas são mais visíveis. Não muda.
+
+::: {#def-as-regra}
+## Regra de escolha do Ant System
+A formiga $k$, na cidade $i$, vai para a cidade $j$ com probabilidade
+
+$$
+p_{ij}^k = \frac{\tau_{ij}^\alpha \; \eta_{ij}^\beta}
+                {\sum_{l \in N_i^k} \tau_{il}^\alpha \; \eta_{il}^\beta},
+\qquad j \in N_i^k,
+$$ {#eq-as-escolha}
+
+em que $N_i^k$ é o conjunto das cidades que a formiga $k$ ainda não visitou, e os
+parâmetros $\alpha \geq 0$ e $\beta \geq 0$ dão o peso do feromônio e da visibilidade
+[@dorigo1996].
+:::
+
+O numerador é o **peso** da aresta; o denominador, a soma dos pesos das arestas possíveis,
+faz as probabilidades somarem 1. Uma cidade já visitada não está em $N_i^k$ e, por isso,
+nunca é escolhida: toda rota construída é válida.
+
+### Um exemplo com números
+
+Usaremos no capítulo inteiro as seis cidades da @tbl-as-cidades.
+
+| Cidade | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| $x$ | 2 | 0 | 4 | 5 | 5 | 7 |
+| $y$ | 2 | 5 | 3 | 0 | 7 | 3 |
+
+: As coordenadas das seis cidades do exemplo. {#tbl-as-cidades}
+
+Uma formiga está na cidade 4, sem ter visitado nenhuma outra. O feromônio vale 0,5 em todas
+as arestas, com $\alpha = 1$ e $\beta = 2$. A distância até a cidade 3 é
+$\sqrt{(5-4)^2 + (0-3)^2} = \sqrt{10} \approx 3{,}162$, e o peso dessa aresta é
+$0{,}5 \times (1/3{,}162)^2 = 0{,}05$. Repetindo a conta para as outras, temos a
+@tbl-as-escolha.
+
+| Cidade $j$ | $d_{4j}$ | Peso $\tau_{4j}\,\eta_{4j}^2$ | Probabilidade |
+|:-:|:-:|:-:|:-:|
+| 1 | 3,606 | 0,0385 | 26,1% |
+| 2 | 7,071 | 0,0100 | 6,8% |
+| 3 | 3,162 | 0,0500 | 34,0% |
+| 5 | 7,000 | 0,0102 | 6,9% |
+| 6 | 3,606 | 0,0385 | 26,1% |
+
+: A escolha de uma formiga na cidade 4, com o mesmo feromônio em todas as arestas. {#tbl-as-escolha}
+
+![As escolhas a partir da cidade 4. Quanto mais grossa a aresta, maior a probabilidade.](images/as-escolha.png){#fig-as-escolha width=55% fig-alt="Seis cidades numeradas. Da cidade 4 saem cinco arestas: 34,0% para a 3, 26,1% para a 1 e para a 6, 6,9% para a 5 e 6,8% para a 2."}
+
+A cidade 3 é a mais provável, mas não é certa: em quase dois terços das vezes a formiga vai
+para outro lugar. É a diferença para o vizinho mais próximo, que iria sempre para a cidade 3.
+Com o feromônio igual em toda parte, ele se cancela na @eq-as-escolha, e só a distância
+decide. Isso acontece na primeira iteração; depois dela, as arestas passam a se distinguir
+também pelo feromônio.
+
+### O programa
+
+O programa guarda as distâncias, o feromônio e o peso de cada aresta em três matrizes. O
+peso fica pronto em `total` porque o feromônio só muda no fim da iteração: sem essa matriz,
+as potências seriam recalculadas a cada passo de cada formiga. As cidades são numeradas de 0
+a 5 no vetor e de 1 a 6 na tela. A função `sorteio` é um gerador de números
+pseudoaleatórios próprio, para que o programa dê os mesmos resultados em qualquer
+computador.
+
+```{.c #as-dados}
+#include <stdio.h>
+#include <math.h>
+
+#define N 6                      /* numero de cidades */
+#define M 6                      /* numero de formigas */
+
+double x[N] = {2, 0, 4, 5, 5, 7};
+double y[N] = {2, 5, 3, 0, 7, 3};
+double d[N][N];                  /* distancias */
+double tau[N][N];                /* feromonio */
+double total[N][N];              /* tau^alfa * eta^beta */
+double alfa = 1, beta = 2, rho = 0.1;
+
+unsigned int semente = 42;
+
+double sorteio(void) {           /* numero em [0, 1) */
+    semente = (semente * 1103515245u + 12345u) & 0x7fffffffu;
+    return semente / 2147483648.0;
+}
+
+void calculadistancias(void) {
+    int i, j;
+    double dx, dy;
+    for (i = 0; i < N; i++)
+        for (j = 0; j < N; j++) {
+            dx = x[i] - x[j];
+            dy = y[i] - y[j];
+            d[i][j] = sqrt(dx * dx + dy * dy);
+        }
+}
+
+void iniciaferomonio(double valor) {
+    int i, j;
+    for (i = 0; i < N; i++)
+        for (j = 0; j < N; j++)
+            tau[i][j] = i == j ? 0 : valor;
+}
+
+void calculatotal(void) {
+    int i, j;
+    for (i = 0; i < N; i++)
+        for (j = 0; j < N; j++)
+            total[i][j] = i == j ? 0
+                : pow(tau[i][j], alfa) * pow(1 / d[i][j], beta);
+}
+```
+
+O programa a seguir refaz a @tbl-as-escolha para a cidade que você digitar:
+
+```{.c .executavel inclui="as-dados" entrada="4"}
+//... incluir aqui os dados e as matrizes
+int main(void) {
+    int i, j;
+    double soma = 0;
+
+    scanf("%d", &i);             /* cidade atual, de 1 a 6 */
+    i--;
+    calculadistancias();
+    iniciaferomonio(0.5);
+    calculatotal();
+    for (j = 0; j < N; j++)
+        soma += total[i][j];
+    printf("cidade  distancia  tau*eta^2  probabilidade\n");
+    for (j = 0; j < N; j++)
+        if (j != i)
+            printf("%4d %10.3f %10.4f %11.1f%%\n", j + 1,
+                   d[i][j], total[i][j], 100 * total[i][j] / soma);
+    return 0;
+}
+```
+
+### A roleta
+
+Falta sortear uma cidade com essas probabilidades. O método se chama **roleta**: imagine
+uma roleta em que cada cidade ocupa uma fatia proporcional ao seu peso, e gire. No programa,
+as fatias são postas em fila; sorteamos um número $r$ entre 0 e a soma dos pesos e somamos
+as fatias, uma a uma, até ultrapassar $r$. A cidade em que isso acontece é a escolhida.
+
+```{.c #as-escolha}
+/* escolhe a proxima cidade de quem esta em i */
+int escolheproximo(int i, int visitada[]) {
+    int j, livres = 0, ultima = -1;
+    double soma = 0, r, acumulado = 0;
+
+    for (j = 0; j < N; j++)
+        if (!visitada[j]) {
+            soma += total[i][j];
+            livres++;
+            ultima = j;
+        }
+    if (livres == 1)
+        return ultima;           /* nao ha o que sortear */
+    r = sorteio() * soma;        /* a roleta */
+    for (j = 0; j < N; j++)
+        if (!visitada[j]) {
+            acumulado += total[i][j];
+            if (acumulado > r)
+                return j;
+        }
+    return ultima;               /* so por arredondamento */
+}
+```
+
+Não é preciso dividir os pesos pela soma: basta sortear $r$ no intervalo de 0 até ela. Se
+resta uma única cidade, a função a devolve sem gastar um sorteio. O último `return` cuida de
+um detalhe da aritmética de ponto flutuante: por arredondamento, a soma acumulada pode, em
+tese, não ultrapassar $r$.
+
+A função `constroisolucoes` põe cada formiga numa cidade sorteada e dá um passo com cada uma
+delas, até que todas completem a rota:
+
+```{.c #as-constroi}
+int rota[M][N];                  /* a rota de cada formiga */
+double comp[M];                  /* o comprimento de cada rota */
+
+double comprimento(int r[]) {
+    int i;
+    double c = 0;
+    for (i = 0; i < N; i++)
+        c += d[r[i]][r[(i + 1) % N]];
+    return c;
+}
+
+void constroisolucoes(void) {
+    int visitada[M][N] = {{0}};
+    int k, passo, j;
+
+    for (k = 0; k < M; k++) {
+        rota[k][0] = (int) (sorteio() * N);
+        visitada[k][rota[k][0]] = 1;
+    }
+    for (passo = 1; passo < N; passo++)
+        for (k = 0; k < M; k++) {
+            j = escolheproximo(rota[k][passo - 1], visitada[k]);
+            rota[k][passo] = j;
+            visitada[k][j] = 1;
+        }
+    for (k = 0; k < M; k++)
+        comp[k] = comprimento(rota[k]);
+}
+```
+
+A ordem em que as formigas andam não altera as probabilidades, porque nenhuma delas mexe no
+feromônio durante a construção.
+
+## Atualização do feromônio
+
+Quando todas as formigas terminam, o feromônio muda em duas etapas. Primeiro ele **evapora**
+em todas as arestas; depois, cada formiga **deposita** feromônio nas arestas da sua rota.
+
+::: {#def-as-atualizacao}
+## Atualização do feromônio no Ant System
+Com $m$ formigas e taxa de evaporação $\rho$, $0 < \rho \leq 1$,
+
+$$
+\tau_{ij} \leftarrow (1 - \rho)\,\tau_{ij} + \sum_{k=1}^{m} \Delta\tau_{ij}^k,
+$$ {#eq-as-atualizacao}
+
+em que $\Delta\tau_{ij}^k = 1/L_k$, se a rota da formiga $k$, de comprimento $L_k$, usa a
+aresta $(i, j)$, e $\Delta\tau_{ij}^k = 0$, se não usa [@dorigo2004].
+:::
+
+O depósito $1/L_k$ premia a qualidade: uma rota com metade do comprimento deposita o dobro.
+O efeito se acumula, pois a soma reúne todas as formigas. Uma aresta recebe muito feromônio
+quando está em **muitas** rotas ou em rotas **curtas**.
+
+A evaporação faz a colônia esquecer. O depósito de uma iteração, depois de $t$ iterações,
+vale $(1-\rho)^t$ do que valia. Com $\rho = 0{,}1$, sobram cerca de 35% depois de dez
+iterações; com $\rho = 0{,}5$, menos de 0,1%. Uma aresta que ninguém usa perde feromônio até
+quase desaparecer das escolhas, e uma aresta escolhida cedo, por azar, pode ser abandonada.
+Taxas maiores fazem a colônia seguir as rotas recentes; taxas menores conservam o passado e
+retardam a convergência.
+
+### O valor inicial
+
+O feromônio não pode começar em zero, porque o peso de todas as arestas seria zero. Também
+não deve começar pequeno demais, porque os primeiros depósitos dominariam a busca, nem
+grande demais, porque eles não fariam diferença até que a evaporação reduzisse o valor
+inicial. Uma boa escolha é a ordem de grandeza do que a colônia deposita numa iteração
+[@dorigo2004]:
+
+<!-- Revisar: conferir a fórmula de tau_0 no livro de Dorigo e Stützle (cap. 3); não consultado. -->
+
+$$
+\tau_0 = \frac{m}{L_{vp}},
+$$ {#eq-as-inicial}
+
+em que $L_{vp}$ é o comprimento da rota do vizinho mais próximo.
+
+```{.c #as-fero}
+void atualizaferomonio(void) {
+    int i, j, k, a, b;
+
+    for (i = 0; i < N; i++)      /* evaporacao */
+        for (j = 0; j < N; j++)
+            tau[i][j] = (1 - rho) * tau[i][j];
+    for (k = 0; k < M; k++)      /* deposito */
+        for (i = 0; i < N; i++) {
+            a = rota[k][i];
+            b = rota[k][(i + 1) % N];
+            tau[a][b] += 1 / comp[k];
+            tau[b][a] = tau[a][b];
+        }
+    calculatotal();
+}
+
+/* comprimento da rota do vizinho mais proximo, a partir de 0 */
+double vizinhomaisproximo(void) {
+    int visitada[N] = {1}, r[N] = {0}, passo, i, j, prox;
+    for (passo = 1; passo < N; passo++) {
+        i = r[passo - 1];
+        prox = -1;
+        for (j = 0; j < N; j++)
+            if (!visitada[j] && (prox < 0 || d[i][j] < d[i][prox]))
+                prox = j;
+        r[passo] = prox;
+        visitada[prox] = 1;
+    }
+    return comprimento(r);
+}
+```
+
+O grafo não tem direção: ir de $a$ para $b$ custa o mesmo que voltar. Por isso,
+`atualizaferomonio` mantém a matriz simétrica, com $\tau_{ab} = \tau_{ba}$. A função não
+deposita durante a evaporação: se as duas etapas se misturassem, parte do depósito novo
+evaporaria também.
+
+## Acompanhamento em seis cidades
+
+Vejamos uma iteração completa, com seis formigas, $\alpha = 1$, $\beta = 2$ e $\rho = 0{,}1$.
+A rota do vizinho mais próximo, a partir da cidade 1, é 1, 3, 6, 4, 5, 2 e mede 24,832; o
+feromônio inicial é, portanto, $6/24{,}832 = 0{,}2416$.
+
+```{.c .executavel inclui="as-dados as-escolha as-constroi as-fero"}
+//... incluir aqui os dados e as funcoes do Ant System
+int main(void) {
+    int i, j, k;
+
+    calculadistancias();
+    iniciaferomonio(M / vizinhomaisproximo());
+    calculatotal();
+    printf("feromonio inicial: %.4f\n", tau[0][1]);
+    constroisolucoes();
+    for (k = 0; k < M; k++) {
+        printf("formiga %d:", k + 1);
+        for (i = 0; i < N; i++)
+            printf(" %d", rota[k][i] + 1);
+        printf("  comprimento %.3f\n", comp[k]);
+    }
+    atualizaferomonio();
+    printf("feromonio depois da iteracao:\n");
+    for (i = 0; i < N; i++) {
+        for (j = 0; j < N; j++)
+            printf("%8.4f", tau[i][j]);
+        printf("\n");
+    }
+    return 0;
+}
+```
+
+::: {.content-hidden when-format="html:js"}
+A saída do programa:
+
+```text
+feromonio inicial: 0.2416
+formiga 1: 4 3 2 1 5 6  comprimento 25.149
+formiga 2: 4 6 2 3 1 5  comprimento 30.425
+formiga 3: 3 4 6 5 2 1  comprimento 22.467
+formiga 4: 5 4 1 2 6 3  comprimento 28.614
+formiga 5: 3 1 4 6 2 5  comprimento 26.236
+formiga 6: 1 3 4 6 5 2  comprimento 22.467
+feromonio depois da iteracao:
+  0.0000  0.3812  0.3775  0.2905  0.2901  0.2175
+  0.3812  0.0000  0.2901  0.2175  0.3446  0.3234
+  0.3775  0.2901  0.0000  0.3462  0.2905  0.2524
+  0.2905  0.2175  0.3462  0.0000  0.2853  0.4172
+  0.2901  0.3446  0.2905  0.2853  0.0000  0.3462
+  0.2175  0.3234  0.2524  0.4172  0.3462  0.0000
+```
+:::
+
+A formiga 1 começou na cidade 4. A @tbl-as-traco mostra as suas decisões. Em cada linha, o
+número sorteado $u$, entre 0 e 1, cai na fatia de uma das cidades que faltam.
+
+| Está em | Probabilidades das cidades que faltam | $u$ | Vai para |
+|:-:|:---|:-:|:-:|
+| 4 | 1: 0,261; 2: 0,068; 3: 0,340; 5: 0,069; 6: 0,261 | 0,417 | 3 |
+| 3 | 1: 0,476; 2: 0,119; 5: 0,140; 6: 0,265 | 0,562 | 2 |
+| 2 | 1: 0,590; 5: 0,265; 6: 0,145 | 0,185 | 1 |
+| 1 | 5: 0,433; 6: 0,567 | 0,410 | 5 |
+| 5 | 6: 1 | | 6 |
+
+: As decisões da formiga 1 na primeira iteração. {#tbl-as-traco}
+
+Na primeira linha, as fatias das cidades 1 e 2 somam $0{,}261 + 0{,}068 = 0{,}329$, menos que
+0,417; com a cidade 3, a soma chega a 0,669 e ultrapassa o número sorteado. Na segunda, o
+sorteio levou a formiga para a cidade 2, a menos provável das quatro. A rota 4, 3, 2, 1, 5, 6
+mede 25,149. As formigas 3 e 6 tiveram mais sorte: as suas rotas, 3, 4, 6, 5, 2, 1 e
+1, 3, 4, 6, 5, 2, são o **mesmo** ciclo, percorrido a partir de cidades diferentes, com
+comprimento 22,467.
+
+Agora o feromônio. A aresta entre 4 e 6 aparece nas rotas das formigas 1, 2, 3, 5 e 6; na
+formiga 1, ela é a volta à cidade inicial. O seu novo valor é
+
+$$
+0{,}9 \times 0{,}2416 + \frac{1}{25{,}149} + \frac{1}{30{,}425} + \frac{2}{22{,}467} + \frac{1}{26{,}236}
+\approx 0{,}417,
+$$
+
+o maior da matriz. A aresta entre 1 e 6 não foi usada por ninguém e só evaporou:
+$0{,}9 \times 0{,}2416 \approx 0{,}217$. Na próxima iteração, a primeira tem quase o dobro do
+feromônio da segunda. A diferença entre elas ainda é de sorte, em parte, mas a repetição
+separa o que é sorte do que é qualidade, como mostra a @fig-as-feromonio.
+
+![O feromônio nas arestas no início, depois de uma iteração e depois de 30 iterações. Em cada desenho, a espessura é relativa à aresta com mais feromônio.](images/as-feromonio.png){#fig-as-feromonio width=100% fig-alt="Três desenhos das seis cidades. No início, todas as arestas têm a mesma espessura. Depois de uma iteração, há pequenas diferenças. Depois de 30, as arestas 1-3, 1-2, 2-5, 5-6, 6-4 e 4-3 são as mais grossas, e as demais, mais finas."}
+
+Depois de 30 iterações, as seis arestas com mais feromônio formam o ciclo
+1, 3, 4, 6, 5, 2, o de comprimento 22,467.
+
+::: {.content-visible when-format="html"}
+O simulador repete essa execução, uma decisão de cada vez. Avance passo a passo e compare com
+a @tbl-as-traco: as formigas andam alternadamente, como no programa.
+:::
+
+::: {.simulador tipo="colonia" modo="as" detalhe="passo" tamanho="6"}
+**A decisão de cada formiga.** Junto de cada cidade aparece a probabilidade de ela ser a
+próxima. A espessura das arestas mostra o feromônio.
+:::
+
+## O programa completo
+
+O programa principal junta as peças. Ele lê $\alpha$, $\beta$, $\rho$ e o número de
+iterações, e mostra, em algumas delas, o comprimento médio das rotas da colônia e o da melhor
+rota encontrada até ali:
+
+```{.c .executavel inclui="as-dados as-escolha as-constroi as-fero" entrada="1 2 0.1 30"}
+//... incluir aqui os dados e as funcoes do Ant System
+int main(void) {
+    int melhorrota[N], t, iteracoes, i, k, k0;
+    double melhor = 1e30, soma;
+
+    scanf("%lf %lf %lf %d", &alfa, &beta, &rho, &iteracoes);
+    calculadistancias();
+    iniciaferomonio(M / vizinhomaisproximo());
+    calculatotal();
+    for (t = 1; t <= iteracoes; t++) {
+        constroisolucoes();
+        soma = 0;
+        k0 = 0;
+        for (k = 0; k < M; k++) {
+            soma += comp[k];
+            if (comp[k] < comp[k0])
+                k0 = k;
+        }
+        if (comp[k0] < melhor) {         /* guarda a melhor rota */
+            melhor = comp[k0];
+            for (i = 0; i < N; i++)
+                melhorrota[i] = rota[k0][i];
+        }
+        atualizaferomonio();
+        if (t <= 5 || t % 5 == 0)
+            printf("%3d  media %.3f  melhor %.3f\n",
+                   t, soma / M, melhor);
+    }
+    printf("rota:");
+    for (i = 0; i < N; i++)
+        printf(" %d", melhorrota[i] + 1);
+    printf("\n");
+    return 0;
+}
+```
+
+::: {.content-hidden when-format="html:js"}
+A saída do programa para a entrada `1 2 0.1 30`:
+
+```text
+  1  media 25.893  melhor 22.467
+  2  media 25.043  melhor 22.467
+  3  media 25.841  melhor 22.467
+  4  media 26.133  melhor 22.467
+  5  media 24.432  melhor 22.467
+ 10  media 25.208  melhor 22.467
+ 15  media 25.920  melhor 22.467
+ 20  media 25.395  melhor 22.467
+ 25  media 26.312  melhor 22.467
+ 30  media 25.557  melhor 22.467
+rota: 3 1 2 5 6 4
+```
+:::
+
+A melhor rota, 22,467, aparece já na primeira iteração. Não é mérito do feromônio, que ainda
+era igual em todas as arestas: com seis cidades há só $5!/2 = 60$ ciclos diferentes, e seis
+formigas guiadas pela distância acertam um deles com facilidade. Conferindo os 60, vemos que
+22,467 é mesmo o mínimo. Instâncias desse tamanho servem para entender o algoritmo, não para
+avaliá-lo.
+
+A média, por sua vez, oscila em torno de 25 e não cai até 22,467. As formigas continuam
+sorteando, e isso é proposital: uma colônia em que todas repetem a mesma rota não descobre
+mais nada. Troque $\alpha$ por 3 na entrada (`3 2 0.1 30`), e a média já é 22,467 na
+décima iteração: todas as formigas fazem o melhor ciclo. Aqui o resultado é bom, porque o
+ciclo é ótimo; numa instância maior, a colônia pode parar numa rota que não é. Essa situação
+se chama **estagnação**.
+
+### O custo
+
+Em cada iteração, cada uma das $m$ formigas dá $n - 1$ passos e, em cada passo, examina até
+$n$ cidades. A construção custa, assim, um tempo proporcional a $m\,n^2$, e a atualização do
+feromônio, a $n^2 + m\,n$. Com $m = n$, a escolha usual no Ant System, uma iteração leva um
+tempo $O(n^3)$: dobrar o número de cidades multiplica o trabalho por oito.
+
+## O efeito dos parâmetros {#sec-as-parametros}
+
+Para ver o papel dos parâmetros, precisamos de mais cidades. Com 20, há $19!/2$ ciclos,
+cerca de $6 \times 10^{16}$. A @tbl-as-parametros resume um experimento com as 20 cidades com
+que o próximo simulador começa: 20 formigas, 60 iterações e 50 execuções por linha, cada uma
+com outra semente. O ótimo, calculado por programação dinâmica, é 34,38, e a rota do vizinho
+mais próximo a partir da cidade 1 mede 35,18. A última coluna é o número médio de arestas
+em que duas rotas da última iteração diferem: 0 quer dizer que todas as formigas fazem a
+mesma rota.
+
+| $\alpha$ | $\beta$ | $\rho$ | Melhor rota | Média da colônia no fim | Arestas diferentes |
+|:-:|:-:|:-:|:-:|:-:|:-:|
+| 1 | 2 | 0,1 | 34,40 | 42,42 | 8,6 |
+| 0 | 2 | 0,1 | 38,79 | 56,50 | 13,8 |
+| 1 | 0 | 0,1 | 64,44 | 93,83 | 17,7 |
+| 4 | 2 | 0,1 | 34,70 | 37,35 | 0,7 |
+| 1 | 5 | 0,1 | 34,38 | 38,69 | 6,0 |
+| 1 | 2 | 0,5 | 34,38 | 40,48 | 6,6 |
+| 1 | 2 | 0,01 | 34,89 | 46,05 | 10,5 |
+
+: O efeito dos parâmetros em 20 cidades (médias de 50 execuções). {#tbl-as-parametros}
+
+- **Sem feromônio** ($\alpha = 0$), a colônia não aprende. A média no fim, 56,50, é a de rotas
+  sorteadas só pela distância, e a melhor rota é pior que a do vizinho mais próximo.
+- **Sem visibilidade** ($\beta = 0$), as primeiras rotas são sorteadas sem olhar a distância,
+  e os depósitos quase não as diferenciam. Em 60 iterações, a colônia mal sai do lugar.
+- **Com $\alpha$ grande**, a colônia estagna: no fim, as rotas são quase todas iguais. Elas
+  medem em média 37,35, mais que a melhor rota encontrada, 34,70: a colônia se fixou num ciclo
+  que não é o melhor que ela mesma já tinha visto.
+- **A evaporação** muda o ritmo. Com $\rho = 0{,}01$ a colônia ainda está longe de convergir
+  depois de 60 iterações.
+
+A @fig-as-convergencia compara $\alpha = 1$ e $\alpha = 4$ numa execução. À direita, a média cai
+depressa e para de melhorar; à esquerda, as formigas seguem explorando.
+
+![O comprimento médio das rotas e a melhor rota, com α = 1 e α = 4, em uma execução com 20 cidades.](images/as-convergencia.png){#fig-as-convergencia width=100% fig-alt="Dois gráficos do comprimento por iteração. Com alfa 1, a média cai de 56 para cerca de 42 em 60 iterações. Com alfa 4, cai para menos de 40 em 10 iterações. A melhor rota fica perto do ótimo nos dois."}
+
+Esses números valem para uma instância pequena e não dizem quais são os melhores parâmetros em
+geral. Nos experimentos originais com o Ant System, os melhores valores foram $\alpha = 1$,
+$\beta = 5$ e $\rho = 0{,}5$, com um número de formigas próximo do número de cidades
+[@dorigo1996]. O @sec-experimentos trata de como comparar configurações
+com cuidado.
+
+::: {.simulador tipo="colonia" modo="as" tamanho="20" controles="completo"}
+**A colônia ao longo das iterações.** Mude α, β e ρ e veja o efeito na rota e no feromônio.
+:::
+
+## Limitações
+
+O Ant System trata todas as formigas do mesmo modo: a pior rota da iteração também deposita
+feromônio, só um pouco menos que a melhor. Em instâncias grandes, em que as rotas têm
+comprimentos parecidos, essa diferença orienta pouco a busca. Aumentar $\alpha$ para reforçar
+o que foi aprendido leva à estagnação. As variantes do @sec-variantes atacam os dois
+problemas: escolhem quem deposita e limitam o feromônio. A formiga paraconsistente do
+@sec-formiga-paraconsistente mexe em outro ponto, a @eq-as-escolha: ela verifica se vale a
+pena sortear.
+
+## Exercícios
+
+1. Uma formiga está na cidade 1 da @tbl-as-cidades e já visitou a cidade 3. Com o mesmo
+   feromônio em todas as arestas, $\alpha = 1$ e $\beta = 2$, calcule a probabilidade de cada
+   cidade que falta.
+2. Refaça a @tbl-as-escolha com $\beta = 0$, $\beta = 1$ e $\beta = 5$. O que acontece com a
+   escolha quando $\beta$ cresce?
+3. Na @tbl-as-traco, para que cidade a formiga 1 iria, a partir da cidade 4, se o número
+   sorteado fosse 0,30? E 0,95?
+4. Usando a saída do programa, calcule à mão o feromônio da aresta entre 2 e 5 depois da
+   primeira iteração. Que formigas usaram essa aresta?
+5. Uma aresta tem feromônio 1 e deixa de ser usada. Com $\rho = 0{,}1$, depois de quantas
+   iterações o valor fica abaixo de 0,01? E com $\rho = 0{,}5$?
+6. Mostre que multiplicar todo o feromônio por uma mesma constante positiva não altera as
+   probabilidades da @eq-as-escolha.
+7. O que acontece no programa se duas cidades tiverem as mesmas coordenadas? Proponha uma
+   correção.
+8. Altere o programa para parar quando a melhor rota não melhorar em 20 iterações seguidas, e
+   mostre em que iteração ele parou.
+9. Altere o programa para ler o número de cidades e as coordenadas. Teste-o com 20 cidades e
+   compare a melhor rota com a do vizinho mais próximo.
+10. Acrescente ao programa o 2-opt do @sec-heuristicas, aplicado à melhor rota de cada
+    iteração antes do depósito. Compare o número de iterações até a melhor rota, com e sem a
+    busca local, em 10 sementes diferentes.
+11. Dorigo, Maniezzo e Colorni [@dorigo1996] estudaram também versões em que a formiga
+    deposita feromônio **a cada passo**, antes de conhecer o comprimento da rota: uma
+    quantidade constante, ou inversamente proporcional a $d_{ij}$. Implemente as duas e
+    compare-as com a deste capítulo. Que informação elas deixam de usar?

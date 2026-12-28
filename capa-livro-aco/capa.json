@@ -1,0 +1,24 @@
+{
+  "titulo": "Inteligência de Bando",
+  "titulo_capa": "Inteligência<br>de Bando",
+  "tamanho_titulo_mm": 21,
+  "subtitulo_capa": "Colônia de formigas e lógica paraconsistente,<br>com códigos em C e Python",
+  "autor": "Luiz Eduardo da Silva\nGermano Lambert Torres",
+  "autor_lombada": "Silva · Lambert Torres",
+  "lombada_mm": 17,
+  "sinopse": [
+    "<i>Inteligência de Bando</i> ensina a resolver problemas difíceis de otimização com colônias de formigas artificiais: muitos agentes simples que compartilham uma memória, o feromônio. Mostra também como a lógica paraconsistente permite decidir quando as informações se contradizem, e reúne os dois assuntos na formiga paraconsistente, aplicada a redes elétricas.",
+    "Os programas, em C e em Python, são curtos e completos, e os de C podem ser executados no próprio navegador, na versão online. Com simuladores, exercícios e respostas, o livro se destina a estudantes de graduação e de pós-graduação em computação e engenharia."
+  ],
+  "codigo": "<span class=\"c\">/* x, z e y: atração da melhor cidade, da segunda e da pior */</span>\n<span class=\"k\">double</span> descrenca(<span class=\"k\">double</span> x, <span class=\"k\">double</span> z, <span class=\"k\">double</span> y) {\n    <span class=\"k\">return</span> (z - y) / (x - y);\n}\n\n<span class=\"c\">/* com experiência, eps diminui: a formiga arrisca mais */</span>\n<span class=\"k\">int</span> decideV(<span class=\"k\">double</span> la, <span class=\"k\">double</span> eps) {\n    <span class=\"k\">return</span> 1 - la &gt;= eps - 1e-9;   <span class=\"c\">/* V: segue direto */</span>\n}",
+  "sobre_titulo": "Sobre os autores",
+  "sobre_autor": "Luiz Eduardo da Silva é professor da Universidade Federal de Alfenas (UNIFAL-MG). O livro nasceu da sua tese de doutorado, defendida em 2012 na Universidade Federal de Itajubá, da qual Germano Lambert Torres foi um dos orientadores.",
+  "cores": {
+    "fundo": "#1f3b2d",
+    "fundo2": "#2c4d3c",
+    "creme": "#f3eee3",
+    "ouro": "#c49a4c",
+    "ouro_escuro": "#8a6526",
+    "cinza": "#9fb5a8"
+  }
+}

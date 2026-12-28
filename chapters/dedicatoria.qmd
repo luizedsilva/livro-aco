@@ -1,0 +1,15 @@
+<!-- Página de dedicatória. No site ela vem depois do Prefácio; no EPUB e no
+     DOCX o filtro dedicatoria.lua a coloca antes dele. No PDF ela vem de
+     before-body.tex (página própria antes do sumário) e este arquivo fica
+     vazio: ao alterar um texto, altere o outro. -->
+::: {.content-hidden when-format="pdf"}
+# Dedicatória {.unnumbered .dedicatoria-titulo}
+
+::: {.dedicatoria custom-style="Dedicatória"}
+*A escrever.*
+
+```{=openxml}
+<w:p><w:r><w:br w:type="page" /></w:r></w:p>
+```
+:::
+:::

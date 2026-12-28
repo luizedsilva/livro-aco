@@ -1,0 +1,5 @@
+/* Só do EPUB. Os leitores dão à figura uma margem lateral de 40 px; como a
+   tabela e a imagem ocupam 100% da largura, elas saíam cortadas à direita. */
+figure { margin: 1em 0; }
+img { max-width: 100%; }
+table { max-width: 100%; }

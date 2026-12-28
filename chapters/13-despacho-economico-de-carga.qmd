@@ -1,0 +1,701 @@
+# Despacho econômico de carga {#sec-despacho}
+
+::: {.callout-note title="Objetivos do capítulo"}
+- Formular o despacho econômico
+- Explicar o que o ponto de válvula faz com a função de custo
+- Verificar a viabilidade de uma solução
+- Aplicar o ACO contínuo, com penalidade e com reparo
+- Usar a estrutura do problema para melhorar a busca
+:::
+
+<!-- Base: tese, seções 6.2, 6.3.2 e 6.4 -->
+
+São sete da noite, e uma cidade pede 850 MW. Três usinas térmicas podem atendê-la, cada uma com seu combustível, sua eficiência e seus limites. Há infinitas maneiras de repartir a carga, e todas acendem as mesmas lâmpadas. O que muda é a conta: entre duas divisões razoáveis, a diferença pode passar de 200 dólares **por hora**, todos os dias do ano.
+
+Repartir a carga ao menor custo é o **despacho econômico**. É o primeiro problema do livro em que a colônia decide **quanto**, e não **qual**, numa aplicação real. Ele reúne o que os capítulos anteriores prepararam: o arquivo de soluções do @sec-continuo, o tratamento de restrições e a comparação honesta do @sec-experimentos.
+
+E traz uma surpresa no fim. O problema parece contínuo, mas a solução ótima esconde uma escolha **discreta**.
+
+## Dividir a carga entre geradores
+
+O gerador $i$ produz a potência $P_i$, em MW, a um custo por hora $F_i(P_i)$. Queremos
+
+$$
+\min \sum_{i=1}^{n} F_i(P_i), \qquad F_i(P_i) = a_i P_i^2 + b_i P_i + c_i ,
+$$ {#eq-de-custo}
+
+com duas restrições. A primeira é o **balanço**: o que se gera é o que se consome, mais as perdas nas linhas,
+
+$$
+\sum_{i=1}^{n} P_i = P_D + P_L .
+$$ {#eq-de-balanco}
+
+Aqui, como na tese, $P_L = 0$. A segunda são os **limites** de cada máquina: $P_i^{\min} \leq P_i \leq P_i^{\max}$.
+
+Os dados dos três geradores vêm de um caso de teste muito usado [@walters1993; @sinha2003]. As colunas $e$ e $f$ serão explicadas na próxima seção.
+
+| $i$ | $P^{\min}$ | $P^{\max}$ | $a$ | $b$ | $c$ | $e$ | $f$ |
+|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| 1 | 100 | 600 | 0,001562 | 7,92 | 561 | 300 | 0,0315 |
+| 2 | 100 | 400 | 0,001940 | 7,85 | 310 | 200 | 0,042 |
+| 3 | 50 | 200 | 0,004820 | 7,97 | 78 | 150 | 0,063 |
+
+: Três geradores para uma demanda de 850 MW. {#tbl-de-tres}
+
+```{.c #de-geradores}
+#include <stdio.h>
+#include <math.h>
+
+#define PI 3.14159265358979
+
+struct gerador {
+    double min, max;             /* limites, em MW */
+    double a, b, c;              /* a parte quadratica do custo */
+    double e, f;                 /* o ponto de valvula */
+};
+
+struct gerador tres[3] = {
+    {100, 600, 0.001562, 7.92, 561, 300, 0.0315},
+    {100, 400, 0.001940, 7.85, 310, 200, 0.042},
+    { 50, 200, 0.004820, 7.97,  78, 150, 0.063}
+};
+
+struct gerador *g = tres;        /* os geradores em uso */
+int n = 3;
+double demanda = 850;
+
+double custode(int i, double p) {
+    return g[i].a * p * p + g[i].b * p + g[i].c
+         + fabs(g[i].e * sin(g[i].f * (g[i].min - p)));
+}
+
+double custo(double x[]) {
+    double soma = 0;
+    int i;
+    for (i = 0; i < n; i++)
+        soma += custode(i, x[i]);
+    return soma;
+}
+```
+
+### O custo do próximo megawatt
+
+Antes de qualquer formiga, a solução clássica. Suponha que o próximo megawatt custe 9,30 dólares no gerador 1 e 9,00 no gerador 2. Então vale a pena tirar um pouco do 1 e passar ao 2. Só não há ganho quando todos os geradores que não estão no limite têm o **mesmo** custo incremental:
+
+$$
+\frac{dF_i}{dP_i} = 2 a_i P_i + b_i = \lambda .
+$$ {#eq-de-incremental}
+
+Este $\lambda$ é um preço, em \$/MWh, e nada tem a ver com o grau de descrença. Para cada $\lambda$, a equação dá as três potências, e a soma delas cresce com ele. Basta procurar, por bisseção, o $\lambda$ que fecha a demanda:
+
+```{.c .executavel inclui="de-geradores"}
+//... incluir aqui os geradores
+/* Potencia de cada gerador quando o proximo MW custa l */
+double potencias(double l, double x[]) {
+    double soma = 0;
+    int i;
+    for (i = 0; i < n; i++) {
+        x[i] = (l - g[i].b) / (2 * g[i].a);
+        if (x[i] < g[i].min)
+            x[i] = g[i].min;
+        if (x[i] > g[i].max)
+            x[i] = g[i].max;
+        soma += x[i];
+    }
+    return soma;
+}
+
+int main(void) {
+    double x[3], lo = 0, hi = 100, com;
+    int i, t;
+
+    for (t = 0; t < 60; t++)     /* bissecao no custo incremental */
+        if (potencias((lo + hi) / 2, x) < demanda)
+            lo = (lo + hi) / 2;
+        else
+            hi = (lo + hi) / 2;
+    com = custo(x);
+    printf("custo incremental: %.4f $/MWh\n", hi);
+    printf("P = %.2f  %.2f  %.2f\n", x[0], x[1], x[2]);
+    for (i = 0; i < n; i++)      /* desliga o ponto de valvula */
+        g[i].e = 0;
+    printf("custo sem valvula: %.2f $/h\n", custo(x));
+    printf("custo com valvula: %.2f $/h\n", com);
+    return 0;
+}
+```
+
+::: {.content-hidden when-format="html:js"}
+A saída do programa:
+
+```text
+custo incremental: 9.1483 $/MWh
+P = 393.17  334.60  122.23
+custo sem valvula: 8194.36 $/h
+custo com valvula: 8482.14 $/h
+```
+:::
+
+Sem nenhuma metaheurística, em sessenta passos, temos o ótimo da @eq-de-custo: 8194,36 \$/h. Se o problema fosse só este, o capítulo terminaria aqui.
+
+A última linha avisa que não é. O custo real da mesma divisão é 8482,14.
+
+## Ponto de válvula
+
+Numa turbina a vapor, a potência é controlada por várias válvulas, que se abrem em sequência. Quando uma válvula começa a abrir, o vapor passa apertado e perde energia. O consumo sobe depressa e só volta à curva quando ela está toda aberta. Esse efeito entra no modelo como uma ondulação [@walters1993]:
+
+$$
+F_i(P_i) = a_i P_i^2 + b_i P_i + c_i + \left| e_i \operatorname{sen}\!\left( f_i (P_i^{\min} - P_i) \right) \right| .
+$$ {#eq-de-valvula}
+
+O seno é zero a cada $\pi / f_i$ megawatts. Nesses pontos, os **pontos de válvula**, a parcela extra desaparece, e a curva faz um bico (@fig-de-valvula, à esquerda).
+
+![À esquerda, o custo do gerador 1. À direita, o custo total da divisão entre os três geradores, para uma demanda de 850 MW. As regiões em branco violam os limites do gerador 3.](images/de-valvula.png){#fig-de-valvula width=100% fig-alt="No gráfico da esquerda, a curva com ponto de válvula sobe em arcos acima de uma reta quase perfeita e a toca em seis pontos. No da direita, uma faixa diagonal com manchas claras, os morros, separadas por vales escuros. O ótimo, 8234,07, está na borda superior, com P1 igual a 300 e P2 igual a 400. O ótimo do problema sem válvula está no meio da faixa e custa 8482."}
+
+O gráfico da direita mostra o que isso faz com o problema. O vale único se quebra em quase trinta vales, separados por morros. A @eq-de-incremental já não serve: a derivada se anula ou salta em muitos lugares. Um método que só desce para no primeiro vale.
+
+::: {.simulador tipo="despacho" valores="350 300 200"}
+**Divida a carga.** Ajuste as três potências para atender 850 MW ao menor custo e depois compare com a solução que a colônia encontra. Desligue o ponto de válvula e veja como as curvas ficam lisas.
+:::
+
+## Restrições e penalidades
+
+### Conferir antes de comemorar
+
+Um custo baixo só vale se a solução for **viável**. O programa lê divisões da carga e verifica os limites e o balanço, com tolerância de 0,01 MW. Damos a ele três divisões: a primeira é $(299{,}76485;\ 400{,}47236;\ 149{,}76293)$, a segunda, $(300{,}2669;\ 400;\ 149{,}7331)$, e a terceira, a da bisseção:
+
+```{.c .executavel inclui="de-geradores" entrada="299.76485 400.47236 149.76293\n300.2669 400 149.7331\n393.17 334.60 122.23\n0 0 0"}
+//... incluir aqui os geradores
+int main(void) {
+    double x[3], soma;
+    int i, ok;
+
+    while (scanf("%lf %lf %lf", &x[0], &x[1], &x[2]) == 3
+           && x[0] > 0) {
+        soma = 0;
+        ok = 1;
+        for (i = 0; i < n; i++) {
+            soma += x[i];
+            if (x[i] < g[i].min || x[i] > g[i].max) {
+                printf("P%d = %.5f fora de [%.0f, %.0f]\n", i + 1,
+                       x[i], g[i].min, g[i].max);
+                ok = 0;
+            }
+        }
+        if (fabs(soma - demanda) > 0.01) {
+            printf("balanco: %.2f de %.2f MW\n", soma, demanda);
+            ok = 0;
+        }
+        printf("%s: custo %.2f $/h\n", ok ? "viavel" : "INVIAVEL",
+               custo(x));
+    }
+    return 0;
+}
+```
+
+::: {.content-hidden when-format="html:js"}
+A saída do programa:
+
+```text
+P2 = 400.47236 fora de [100, 400]
+INVIAVEL: custo 8233.85 $/h
+viavel: custo 8234.07 $/h
+viavel: custo 8482.12 $/h
+```
+:::
+
+A primeira divisão é a melhor solução publicada na tese, com custo 8233,85. É menor que os 8234,07 dos trabalhos com que ela se compara. Mas o gerador 2 está em 400,47 MW, e o seu máximo é 400. Os 22 centavos de vantagem vêm de 0,47 MW que a máquina não pode dar.
+
+<!-- Revisar: a tese (seção 6.4.2) apresenta 8233,85 como melhor que os outros métodos. A causa provável está no programa: ver pendencias-tese.txt, item 67. -->
+
+Guarde a lição, que vale para qualquer otimizador: quando um resultado supera **todos** os anteriores por pouco, desconfie primeiro da restrição. O verificador deve ser um programa separado do otimizador, para não repetir o mesmo engano.
+
+### Penalidade
+
+O sorteio de uma formiga quase nunca fecha o balanço. Com penalidade, a solução que erra paga multa:
+
+$$
+f'(P) =
+\begin{cases}
+f(P) + q_1 \left| \sum P_i - P_D \right| & \text{se } \sum P_i < P_D ,\\[2pt]
+f(P) + q_2 \left| \sum P_i - P_D \right| & \text{se } \sum P_i > P_D .
+\end{cases}
+$$ {#eq-de-penalidade}
+
+Faltar energia é pior que sobrar, e por isso $q_1 > q_2$. A tese usa 1500 e 100 com três geradores, e 500 e 50 com treze.
+
+<!-- Revisar: na tese, as condições da equação da penalidade comparam f com o erro do balanço. Aqui elas seguem o texto da tese: q1 quando falta, q2 quando sobra. -->
+
+O defeito é geométrico. Com uma multa tão alta, só as soluções muito perto da reta $\sum P_i = P_D$ são boas. A colônia sorteia cada $P_i$ **em separado**, e, para andar ao longo dessa reta, dois geradores precisam mudar **juntos**, um para cima e outro para baixo. É a mesma dificuldade do vale estreito de Rosenbrock, no @sec-continuo. A colônia encontra a reta e empaca nela.
+
+### Reparo
+
+A alternativa é corrigir a solução antes de avaliá-la. Calcula-se quanto falta, ou sobra, e um gerador absorve a diferença. Se ele bate no limite, o próximo absorve o resto:
+
+```{.c #de-fecha}
+/* Fecha o balanco: a partir de um gerador sorteado, cada um
+   absorve o que puder da diferenca */
+void fecha(double x[]) {
+    double falta = demanda, antes;
+    int i, j = sorteio() * n;
+
+    for (i = 0; i < n; i++)
+        falta -= x[i];
+    for (i = 0; i < n && falta != 0; i++) {
+        antes = x[j];
+        x[j] += falta;
+        if (x[j] < g[j].min)
+            x[j] = g[j].min;
+        if (x[j] > g[j].max)
+            x[j] = g[j].max;
+        falta -= x[j] - antes;
+        j = (j + 1) % n;
+    }
+}
+```
+
+O começo é sorteado para que o acerto não recaia sempre sobre a mesma máquina. Se a demanda está entre a soma dos mínimos e a dos máximos, o reparo sempre termina com uma solução viável.
+
+::: {.content-visible when-format="html:js"}
+::: {.callout-note collapse="true" title="As funções do ACO contínuo"}
+```{.c #de-aco}
+unsigned int semente = 42;
+
+double sorteio(void) {           /* numero em [0, 1) */
+    semente = (semente * 1103515245u + 12345u) & 0x7fffffffu;
+    return semente / 2147483648.0;
+}
+
+double normal(double mi, double sigma) {
+    double a = 1 - sorteio(), b = sorteio();
+    return mi + sigma * sqrt(-2 * log(a)) * cos(2 * PI * b);
+}
+
+#define MAXK 100                 /* maior arquivo */
+#define MAXN 13                  /* maior numero de variaveis */
+
+struct solucao {
+    double x[MAXN];
+    double f;
+};
+
+struct solucao arq[MAXK + 1];    /* ordenado: arq[0] e a melhor */
+double p[MAXK];                  /* probabilidade de cada posicao */
+int k = 50, m = 10;              /* tamanho do arquivo, formigas */
+double q = 0.5, csi = 0.6;
+
+double objetivo(double x[]);     /* definida mais adiante */
+
+/* poe s no lugar certo; se ja ha 'usadas' = k, a pior sai */
+void insere(struct solucao s, int usadas) {
+    int i = usadas;
+    while (i > 0 && arq[i - 1].f > s.f) {
+        arq[i] = arq[i - 1];
+        i--;
+    }
+    arq[i] = s;
+}
+
+void inicia(void) {
+    int i, j;
+    double soma = 0;
+    struct solucao s;
+
+    for (i = 0; i < k; i++) {    /* pesos pela posicao */
+        p[i] = exp(-(i * i) / (2 * q * q * k * k));
+        soma += p[i];
+    }
+    for (i = 0; i < k; i++)
+        p[i] /= soma;
+    for (i = 0; i < k; i++) {    /* solucoes ao acaso */
+        for (j = 0; j < n; j++)
+            s.x[j] = g[j].min + sorteio() * (g[j].max - g[j].min);
+        s.f = objetivo(s.x);
+        insere(s, i);
+    }
+}
+
+double desvio(int i, int j) {
+    int r;
+    double soma = 0;
+    for (r = 0; r < k; r++)
+        soma += fabs(arq[r].x[j] - arq[i].x[j]);
+    return csi * soma / (k - 1);
+}
+
+int escolheguia(void) {
+    double u = sorteio(), ac = p[0];
+    int i = 0;
+    while (i < k - 1 && ac <= u)
+        ac += p[++i];
+    return i;
+}
+
+void itera(void) {
+    struct solucao nova[10];
+    int a, i, j;
+
+    for (a = 0; a < m; a++) {
+        i = escolheguia();
+        for (j = 0; j < n; j++) {
+            nova[a].x[j] = normal(arq[i].x[j], desvio(i, j));
+            if (nova[a].x[j] < g[j].min)
+                nova[a].x[j] = g[j].min;
+            if (nova[a].x[j] > g[j].max)
+                nova[a].x[j] = g[j].max;
+        }
+        nova[a].f = objetivo(nova[a].x);
+    }
+    for (a = 0; a < m; a++)      /* as m piores saem */
+        insere(nova[a], k);
+}
+```
+:::
+:::
+
+::: {.content-visible unless-format="html:js"}
+O ACO contínuo é o do @sec-continuo: `sorteio`, `normal`, `insere`, `inicia`, `desvio`, `escolheguia` e `itera`. Mudam só os limites, que agora vêm de `g[j].min` e `g[j].max`, e o tamanho máximo, `MAXN`, que passa a 13.
+:::
+
+Como a função tem muitos vales, a busca recomeça do zero várias vezes e guarda a melhor solução:
+
+```{.c #de-busca}
+struct solucao melhor;
+
+/* varias partidas do zero; a melhor fica em 'melhor' */
+void busca(int partidas, int iteracoes) {
+    int r, t;
+
+    melhor.f = 1e30;
+    for (r = 0; r < partidas; r++) {
+        inicia();
+        for (t = 0; t < iteracoes; t++)
+            itera();
+        if (arq[0].f < melhor.f)
+            melhor = arq[0];
+    }
+}
+```
+
+O programa compara os dois tratamentos com o mesmo orçamento, pouco mais de 20 mil avaliações por busca:
+
+```{.c .executavel inclui="de-geradores de-aco de-busca de-fecha"}
+//... incluir aqui os geradores, o ACO continuo e o reparo
+int reparo;
+
+double objetivo(double x[]) {
+    double soma = 0;
+    int i;
+
+    if (reparo) {
+        fecha(x);
+        return custo(x);
+    }
+    for (i = 0; i < n; i++)
+        soma += x[i];
+    if (soma < demanda)
+        return custo(x) + 1500 * (demanda - soma);
+    return custo(x) + 100 * (soma - demanda);
+}
+
+int main(void) {
+    int r, certas;
+    double soma, menor;
+
+    m = 4;
+    q = 0.1;
+    csi = 0.85;
+    for (reparo = 0; reparo <= 1; reparo++) {
+        certas = 0;
+        soma = 0;
+        menor = 1e30;
+        for (r = 0; r < 20; r++) {
+            busca(32, 150);
+            soma += melhor.f;
+            if (melhor.f < menor)
+                menor = melhor.f;
+            if (melhor.f < 8234.07 + 1)
+                certas++;
+        }
+        printf("%s melhor %.2f  media %.2f  acertos %d/20\n",
+               reparo ? "reparo:    " : "penalidade:", menor,
+               soma / 20, certas);
+    }
+    return 0;
+}
+```
+
+::: {.content-hidden when-format="html:js"}
+A saída do programa:
+
+```text
+penalidade: melhor 8244.49  media 8270.61  acertos 0/20
+reparo:     melhor 8234.07  media 8234.11  acertos 20/20
+```
+:::
+
+A penalidade não acerta nenhuma vez. O reparo acerta em todas. Nada mudou na colônia; mudou o que se pede a ela.
+
+## Três e treze geradores
+
+### Onde mora o ótimo
+
+A melhor solução dos três geradores é $P = (300{,}27;\ 400;\ 149{,}73)$. Olhe para esses números. O gerador 2 está no **limite**. O gerador 3 está em $50 + 2\pi/0{,}063 = 149{,}73$, exatamente um **ponto de válvula**. Só o gerador 1 tem um valor "quebrado", o que faltava para fechar 850.
+
+Não é coincidência. Entre duas válvulas, a curva de custo é um arco voltado para baixo. Tome dois geradores no meio de seus arcos. Passe um pouco de carga do primeiro para o segundo, e depois faça o contrário. Como os dois custos se curvam para baixo, um dos dois sentidos barateia a soma. Então vale a pena continuar, até um deles chegar a uma válvula ou a um limite. Enquanto houver dois geradores soltos, o argumento se repete. Conclusão:
+
+> No ótimo, todos os geradores, menos um, estão em um ponto de válvula ou em um limite. O último fecha o balanço.
+
+O argumento falha apenas numa faixa de centésimos de MW junto às válvulas, onde a parábola se curva para cima mais do que o seno se curva para baixo. Conferimos os resultados abaixo com outro método, programação dinâmica em uma grade fina, e ele chega aos mesmos valores a menos do tamanho da grade.
+
+O problema contínuo virou **combinatório**: escolher uma válvula para cada gerador e um gerador para fechar a conta.
+
+### Treze geradores
+
+O segundo caso tem 13 geradores e demanda de 1800 MW [@sinha2003]:
+
+```{.c #de-treze}
+/* os treze geradores; os iguais ficam lado a lado */
+struct gerador treze[13] = {
+    { 0, 680, 0.00028, 8.10, 550, 300, 0.035},
+    { 0, 360, 0.00056, 8.10, 309, 200, 0.042},
+    { 0, 360, 0.00056, 8.10, 307, 150, 0.042},
+    {60, 180, 0.00324, 7.74, 240, 150, 0.063},
+    {60, 180, 0.00324, 7.74, 240, 150, 0.063},
+    {60, 180, 0.00324, 7.74, 240, 150, 0.063},
+    {60, 180, 0.00324, 7.74, 240, 150, 0.063},
+    {60, 180, 0.00324, 7.74, 240, 150, 0.063},
+    {60, 180, 0.00324, 7.74, 240, 150, 0.063},
+    {40, 120, 0.00284, 8.60, 126, 100, 0.084},
+    {40, 120, 0.00284, 8.60, 126, 100, 0.084},
+    {55, 120, 0.00284, 8.60, 126, 100, 0.084},
+    {55, 120, 0.00284, 8.60, 126, 100, 0.084}
+};
+```
+
+Quantas combinações há? O gerador 1 tem 9 valores possíveis, contando o limite; os outros, de 3 a 6. São centenas de milhões. Mas há grupos de máquinas **iguais**, e entre elas a ordem não importa. O programa obriga geradores iguais a ficar em ordem decrescente de válvula e reduz a conta a pouco mais de 3 milhões:
+
+```{.c .executavel inclui="de-geradores de-treze"}
+//... incluir aqui os geradores
+double x[13], xm[13], minimo;
+double v[13][12];                /* valvulas e limites */
+int nv[13];
+long avaliacoes;
+
+int igual(int i) {               /* gerador i igual ao i - 1? */
+    return i > 0 && g[i].a == g[i-1].a && g[i].e == g[i-1].e
+        && g[i].min == g[i-1].min;
+}
+
+/* Decide o gerador i. livre: o que fecha o balanco, ou -1.
+   maxk: em geradores iguais, a ordem nao importa */
+void tenta(int i, double soma, double c, int livre, int maxk) {
+    int t;
+    if (i == n) {
+        if (livre < 0)
+            return;
+        avaliacoes++;
+        x[livre] = demanda - soma;
+        if (x[livre] < g[livre].min || x[livre] > g[livre].max)
+            return;
+        c += custode(livre, x[livre]);
+        if (c < minimo) {
+            minimo = c;
+            for (t = 0; t < n; t++)
+                xm[t] = x[t];
+        }
+        return;
+    }
+    if (!igual(i))
+        maxk = 99;
+    for (t = 0; t < nv[i] && t <= maxk; t++) {
+        x[i] = v[i][t];
+        tenta(i + 1, soma + x[i], c + custode(i, x[i]), livre, t);
+    }
+    if (livre < 0 && maxk == 99)
+        tenta(i + 1, soma, c, i, 99);
+}
+
+void resolve(void) {
+    int i;
+    double p;
+
+    for (i = 0; i < n; i++) {
+        nv[i] = 0;
+        for (p = g[i].min; p < g[i].max; p += PI / g[i].f)
+            v[i][nv[i]++] = p;
+        v[i][nv[i]++] = g[i].max;
+    }
+    minimo = 1e30;
+    avaliacoes = 0;
+    tenta(0, 0, 0, -1, 99);
+    printf("%d geradores, %.0f MW: %.2f $/h, %ld avaliacoes\n", n,
+           demanda, minimo, avaliacoes);
+    for (i = 0; i < n; i++)
+        printf(" %.2f%s", xm[i], i % 7 == 6 ? "\n" : "");
+    printf("\n");
+}
+
+int main(void) {
+    resolve();
+    g = treze;
+    n = 13;
+    demanda = 1800;
+    resolve();
+    return 0;
+}
+```
+
+::: {.content-hidden when-format="html:js"}
+A saída do programa:
+
+```text
+3 geradores, 850 MW: 8234.07 $/h, 107 avaliacoes
+ 300.27 400.00 149.73
+13 geradores, 1800 MW: 17960.37 $/h, 3284064 avaliacoes
+ 628.32 149.60 222.75 109.87 109.87 109.87 109.87
+ 109.87 60.00 40.00 40.00 55.00 55.00
+```
+:::
+
+Com esse argumento, 107 avaliações resolvem o caso de três geradores, e uma fração de segundo resolve o de treze: **17960,37 \$/h**.
+
+A @tbl-de-comparacao põe o valor ao lado dos publicados.
+
+| Método | Três geradores | Treze geradores |
+|:-----------------------|:---------:|:---------:|
+| Quase-Newton [@coelho2006] | 8234,58 | 17998,20 |
+| Estratégia evolutiva [@coelho2006] | 8234,08 | 18090,45 |
+| Híbrido dos dois [@coelho2006] | 8234,07 | 17964,88 |
+| Formiga paraconsistente (tese) | inviável | 18088,38 |
+| Enumeração das válvulas | **8234,07** | **17960,37** |
+
+: Melhor custo encontrado, em \$/h. O da tese, no caso de treze, foi recalculado a partir das potências publicadas. {#tbl-de-comparacao}
+
+<!-- Revisar: a tabela da tese traz 18090,70 para a formiga paraconsistente e 17988,199 para o quase-Newton; as potências publicadas dão 18088,38, e o artigo de Coelho e Mariani traz 17998,199. -->
+
+Azzam e colaboradores [-@azzam2014], com um método que busca garantir o ótimo global, dão 17963,83 para o caso de treze. É o custo da **mesma** solução com as potências dos geradores 2 e 3 trocadas. Com os dados da nossa tabela, em que o gerador 3 tem $e = 150$ e o 2 tem $e = 200$, é mais barato deixar o 3 fora da válvula.
+
+<!-- Revisar: conferir se Azzam et al. usam e = 200 também no gerador 3, o que explicaria a diferença. -->
+
+### Contar à colônia o que sabemos
+
+A enumeração resolve treze geradores, mas o número de combinações cresce exponencialmente com o número de máquinas diferentes. Com quarenta, a colônia volta a fazer sentido. E ela também pode usar a descoberta: antes de fechar o balanço, leve cada potência à válvula mais próxima.
+
+```{.c #de-encosta}
+/* Leva cada potencia a valvula, ou ao limite, mais proxima */
+void encosta(double x[]) {
+    double passo, v;
+    int i;
+
+    for (i = 0; i < n; i++) {
+        passo = PI / g[i].f;
+        v = g[i].min + passo * floor((x[i] - g[i].min) / passo + 0.5);
+        if (v > g[i].max || g[i].max - x[i] < fabs(v - x[i]))
+            v = g[i].max;
+        x[i] = v;
+    }
+}
+```
+
+O programa compara a colônia com e sem esse passo:
+
+```{.c .executavel inclui="de-geradores de-treze de-aco de-busca de-fecha de-encosta"}
+//... incluir aqui os geradores, o ACO continuo e os reparos
+int encostar;
+
+double objetivo(double x[]) {
+    if (encostar)
+        encosta(x);
+    fecha(x);
+    return custo(x);
+}
+
+int main(void) {
+    int r;
+    double soma, menor;
+
+    g = treze;
+    n = 13;
+    demanda = 1800;
+    for (encostar = 0; encostar <= 1; encostar++) {
+        soma = 0;
+        menor = 1e30;
+        for (r = 0; r < 5; r++) {
+            busca(10, 200);
+            soma += melhor.f;
+            if (melhor.f < menor)
+                menor = melhor.f;
+        }
+        printf("%s melhor %.2f  media %.2f\n",
+               encostar ? "encosta e fecha:" : "so fecha:       ",
+               menor, soma / 5);
+    }
+    return 0;
+}
+```
+
+::: {.content-hidden when-format="html:js"}
+A saída do programa:
+
+```text
+so fecha:        melhor 18056.09  media 18068.37
+encosta e fecha: melhor 17960.37  media 17960.37
+```
+:::
+
+O reparo final desloca, em geral, um só gerador, e a solução que chega ao arquivo já tem a forma das ótimas. A @fig-de-treze repete a comparação cem vezes, com 20500 avaliações por execução.
+
+![O melhor custo de cem execuções de cada versão da colônia, com treze geradores. O traço preto é a mediana.](images/de-treze.png){#fig-de-treze width=95% fig-alt="Três nuvens de pontos. A penalidade fica entre 18560 e 19000, longe do ótimo. O reparo fica entre 17979 e 18096. A versão que encosta na válvula fica quase toda sobre a linha do ótimo, 17960."}
+
+A versão que encosta nas válvulas chega ao ótimo em **95 das cem** execuções. As outras duas, em nenhuma. Repare no tamanho de cada passo: a penalidade fica, na mediana, 5% acima do ótimo; o reparo, 0,6%; o reparo com as válvulas, zero. Nenhum ajuste de $q$ ou de $\xi$ que experimentamos chegou perto disso.
+
+### A formiga paraconsistente no contínuo
+
+No ACO contínuo, não há trilha a comparar, mas há o arquivo. A tese faz a pergunta com os custos da melhor solução, $f_1$, da segunda, $f_2$, e da pior, $f_k$:
+
+$$
+\mu = 1, \qquad \lambda = \frac{|f_1 - f_2|}{|f_1 - f_k|} .
+$$ {#eq-de-lambda}
+
+Se $\lambda \leq (t/N)^\delta$, a formiga toma a melhor solução como guia; se não, sorteia o guia pelos pesos.
+
+Compare com a @eq-fp-descrenca. Lá, a descrença é alta quando a segunda opção **empata** com a primeira. Aqui, ela é baixa no empate. São leituras opostas, e por isso testamos as duas, com reparo, $q = 0{,}1$, $\xi = 0{,}25$ e $\delta = 8$, em 300 execuções de 80 partidas curtas:
+
+| Escolha do guia | Custo médio | Diferença para a roleta |
+|:-----------------------------|:---------:|:------------------:|
+| roleta | 18024,31 | |
+| paraconsistente, @eq-fp-descrenca | 18021,73 | $-2{,}58$ ($p = 0{,}19$) |
+| paraconsistente, @eq-de-lambda | 17996,81 | $-27{,}50$ ($p < 0{,}001$) |
+
+: A decisão paraconsistente no caso de treze geradores. O valor $p$ é o do teste de permutação. {#tbl-de-paraconsistente}
+
+A forma da tese **ajuda** aqui, e a diferença não é acaso. O motivo é instrutivo. Num arquivo de 50 soluções já reunidas, as duas primeiras quase sempre empatam, $\lambda$ fica perto de zero, e a formiga segue a melhor. A regra torna a busca mais gulosa, e partidas de cem iterações têm pressa.
+
+Se é assim, outra maneira de aumentar a gula deveria funcionar também. O parâmetro $q$ faz isso, e a roleta com $q = 0{,}01$ tem custo médio de 17986,56, menor que o da regra. O ganho, portanto, é da gula, e não especificamente da lógica. Fica a dúvida que uma boa pesquisa precisa enfrentar: o método novo é melhor, ou o antigo estava mal ajustado? É a pergunta do @sec-experimentos, e do @sec-formiga-paraconsistente.
+
+<!-- Revisar: resultados novos (cap13-experimento.py); a tese não compara com a roleta. -->
+
+### O que levar do capítulo
+
+- Verifique a viabilidade com um programa à parte.
+- Onde for possível, repare em vez de punir.
+- Procure a forma da solução ótima antes de afinar parâmetros. No caso de treze geradores, saber que quase todos param em uma válvula valeu mais que qualquer escolha de $q$ e de $\xi$.
+- Quando o problema cabe em uma enumeração, enumere. Quando não cabe, ela ainda dá o ótimo dos casos pequenos, com que a colônia se mede.
+
+O último capítulo volta ao conjunto: o que a colônia faz bem, o que não faz e para onde ir a partir daqui.
+
+## Exercícios
+
+1. Calcule à mão o custo da divisão $P = (400, 300, 150)$, com e sem o ponto de válvula. Confira no simulador.
+2. Liste os pontos de válvula do gerador 2 da @tbl-de-tres. O limite de 400 MW é um deles?
+3. A demanda cai para 700 MW. Use o programa da bisseção para achar o ótimo sem válvula e o da enumeração para achar o ótimo com ela. Algum gerador muda de válvula?
+4. Para que demandas não existe solução viável com os três geradores? E com os treze?
+5. No programa da bisseção, o que acontece quando $a_i = 0$ para algum gerador? Como tratar o caso?
+6. No programa que compara penalidade e reparo, use $q_1 = q_2 = 20$. A penalidade melhora? A solução final fecha o balanço?
+7. Troque o reparo por outro, que divida a diferença igualmente entre os geradores que ainda têm folga. Compare os dois com três e com treze geradores.
+8. Mostre, com um desenho, por que o argumento dos dois geradores soltos não vale quando a curva se volta para cima, como na @eq-de-custo.
+9. Modele as perdas como $P_L = 0{,}00003 \sum P_i^2$. Agora o reparo muda a própria perda. Como fechar o balanço?
+10. Resolva o caso de treze geradores com demanda de 2520 MW, pela enumeração e pela colônia que encosta nas válvulas. Em 20 execuções, quantas chegam ao ótimo? E com partidas de 50 iterações, em vez de 200?
+11. Em `encosta`, a colônia vê apenas a válvula mais próxima. Mude a função para escolher, às vezes, a segunda mais próxima. Isso ajuda no caso do exercício anterior?
+12. A carga muda de hora em hora, e um gerador não pode variar mais que 50 MW entre uma hora e a seguinte. Formule o despacho de um dia inteiro. Quantas variáveis há? O que ainda vale do argumento das válvulas?

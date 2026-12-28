@@ -1,0 +1,62 @@
+name: Publish Quarto Book
+
+# Publica o livro (só o HTML) no GitHub Pages. Também pode ser disparado à mão,
+# em Actions > Publish Quarto Book > Run workflow.
+#
+# Enquanto o repositório for privado, a publicação a cada push fica desligada.
+# Para ligar: 1) torne o repositório público; 2) Settings > Pages > Source:
+# GitHub Actions; 3) descomente as duas linhas do push abaixo.
+on:
+  # push:
+  #   branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Quarto
+        uses: quarto-dev/quarto-actions/setup@v2
+
+      # Renderiza o livro somente em HTML
+      - name: Render HTML
+        run: quarto render --to html
+
+      # Slides das aulas (projeto Quarto em slides/), publicados em /slides
+      - name: Render slides
+        run: |
+          if [ -f slides/_quarto.yml ]; then
+            quarto render slides
+            cp -r slides/_site _book/slides
+          fi
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _book
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

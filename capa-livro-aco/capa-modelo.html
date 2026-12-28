@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Capa — @@TITULO@@</title>
+<style>
+/*FONTES*/
+
+/* ===== Medidas (mm) — ajuste aqui ===== */
+:root {
+  --largura: 160mm;   /* largura do livro (frente) */
+  --altura: 230mm;    /* altura do livro */
+  --lombada: @@LOMBADA@@mm;
+  --sangria: 3mm;
+
+  --fundo: @@FUNDO@@;
+  --fundo-2: @@FUNDO2@@;
+  --creme: @@CREME@@;
+  --ouro: @@OURO@@;
+  --ouro-escuro: @@OURO_ESCURO@@;
+  --cinza: @@CINZA@@;
+}
+
+@page { size: calc(2 * 160mm + @@LOMBADA@@mm + 6mm) 236mm; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #fff; }
+body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+.capa {
+  position: relative;
+  width: calc(2 * var(--largura) + var(--lombada) + 2 * var(--sangria));
+  height: calc(var(--altura) + 2 * var(--sangria));
+  background: var(--creme);
+  color: var(--fundo);
+  overflow: hidden;
+  font-family: "EB Garamond", "EB Garamond 12", Georgia, serif;
+}
+
+/* ---------- Painéis ---------- */
+.verso   { position: absolute; left: 0; top: 0; width: calc(var(--sangria) + var(--largura)); height: 100%; }
+.lombada { position: absolute; left: calc(var(--sangria) + var(--largura)); top: 0; width: var(--lombada); height: 100%; background: var(--fundo); }
+.frente  { position: absolute; left: calc(var(--sangria) + var(--largura) + var(--lombada)); top: 0; width: calc(var(--largura) + var(--sangria)); height: 100%; }
+
+/* ---------- Frente ---------- */
+.frente .painel { position: absolute; left: 0; top: 0; width: 100%; height: 128mm; background: var(--fundo); }
+.frente .painel svg { position: absolute; left: 0; top: 0; width: 163mm; height: 128mm; }
+.frente .autor {
+  position: absolute; left: 13mm; top: 13mm;
+  font-family: "EB Garamond SC", "EB Garamond", serif;
+  font-size: 4.3mm; letter-spacing: .22em; color: var(--creme);
+  white-space: pre-line; line-height: 1.5;   /* um autor por linha */
+}
+.frente .fio { position: absolute; left: 13mm; top: 140mm; width: 18mm; height: .6mm; background: var(--ouro); }
+.frente h1 {
+  position: absolute; left: 12mm; top: 143mm; width: 145mm;
+  font-weight: 400; font-size: @@TAMANHO_TITULO@@mm; line-height: 1.02; letter-spacing: -.005em;
+}
+.frente .sub {
+  position: absolute; left: 13mm; top: 191mm;
+  font-style: italic; font-size: 7mm; line-height: 1.25; color: var(--ouro-escuro);
+}
+
+/* ---------- Lombada ---------- */
+.lombada .txt {
+  position: absolute; left: 0; width: 100%;
+  writing-mode: vertical-rl;  /* leitura de cima para baixo (NBR 12225) */
+  display: flex; align-items: center; justify-content: center;
+  color: var(--creme); white-space: nowrap;
+}
+.lombada .l-autor { top: 17mm; font-family: "EB Garamond SC", "EB Garamond", serif; font-size: 3.4mm; letter-spacing: .15em; }
+.lombada .l-titulo { top: 0; bottom: 0; font-size: 5mm; }
+.lombada .l-titulo span { margin-top: 10mm; }
+
+/* ---------- Verso ---------- */
+.verso .faixa { position: absolute; left: 0; top: 0; width: 100%; height: 12mm; background: var(--fundo); }
+.verso .titulo-v { position: absolute; left: 16mm; top: 24mm; font-style: italic; font-size: 6mm; }
+.verso .fio { position: absolute; left: 16mm; top: 34mm; width: 18mm; height: .6mm; background: var(--ouro); }
+.verso .sinopse {
+  position: absolute; left: 16mm; top: 41mm; width: 128mm;
+  font-size: 4.15mm; line-height: 1.48; text-align: left;
+}
+.verso .sinopse p + p { margin-top: 2.6mm; text-indent: 0; }
+.verso .codigo {
+  position: absolute; left: 16mm; top: 117mm; width: 128mm;
+  background: var(--fundo); color: var(--creme); border-radius: 1.2mm;
+  padding: 5mm 7mm; font-family: "DejaVu Sans Mono", monospace; font-size: 3.05mm; line-height: 1.6;
+  white-space: pre;
+}
+.verso .codigo .k { color: var(--ouro); }
+.verso .codigo .c { color: var(--cinza); }
+.verso .sobre { position: absolute; left: 16mm; top: 188mm; width: 76mm; }
+.verso .sobre h2 {
+  font-family: "EB Garamond SC", "EB Garamond", serif; font-weight: 400;
+  font-size: 3.6mm; letter-spacing: .18em; color: var(--ouro-escuro); margin-bottom: 2mm;
+}
+.verso .sobre p { font-size: 3.7mm; line-height: 1.42; }
+.verso .isbn {
+  position: absolute; left: 100mm; top: 188mm; width: 48mm; height: 30mm;
+  background: #fff; border: .25mm dashed #b9b2a3; color: #9a9384;
+  font-family: "DejaVu Sans Mono", monospace; font-size: 2.4mm; text-align: center;
+  display: flex; align-items: center; justify-content: center; line-height: 1.5;
+}
+
+/* ---------- Guias (só na pré-visualização) ---------- */
+.guias { display: none; position: absolute; inset: 0; pointer-events: none; }
+.com-guias .guias { display: block; }
+.guias div { position: absolute; }
+.g-corte { border: .2mm solid #e0335a; left: 3mm; top: 3mm; right: 3mm; bottom: 3mm; }
+.g-lomb { top: 0; bottom: 0; width: 0; border-left: .2mm solid #e0335a; }
+.g-seg { border: .2mm dashed #2f8fdc; }
+.codigo:empty { display: none; }
+</style>
+</head>
+<body>
+<div class="capa" id="capa">
+
+  <!-- ===== VERSO (4ª capa) ===== -->
+  <section class="verso">
+    <div class="faixa"></div>
+    <div class="titulo-v">@@TITULO@@</div>
+    <div class="fio"></div>
+    <div class="sinopse">
+@@SINOPSE@@
+    </div>
+    <div class="codigo">@@CODIGO@@</div>
+    <div class="sobre">
+      <h2>@@SOBRE_TITULO@@</h2>
+      <p>@@SOBRE_AUTOR@@</p>
+    </div>
+    <div class="isbn">espaço para o<br>código de barras ISBN</div>
+  </section>
+
+  <!-- ===== LOMBADA ===== -->
+  <section class="lombada">
+    <div class="txt l-autor">@@AUTOR_LOMBADA@@</div>
+    <div class="txt l-titulo"><span>@@TITULO@@</span></div>
+  </section>
+
+  <!-- ===== FRENTE (1ª capa) ===== -->
+  <section class="frente">
+    <div class="painel">
+      <!-- Desenho feito por ilustracao.py -->
+      <svg viewBox="0 0 163 128" xmlns="http://www.w3.org/2000/svg">
+        <!--ILUSTRACAO-->
+      </svg>
+      <div class="autor">@@AUTOR@@</div>
+    </div>
+    <div class="fio"></div>
+    <h1>@@TITULO_CAPA@@</h1>
+    <div class="sub">@@SUBTITULO_CAPA@@</div>
+  </section>
+
+  <!-- ===== GUIAS ===== -->
+  <div class="guias">
+    <div class="g-corte"></div>
+    <div class="g-lomb" style="left: calc(3mm + 160mm)"></div>
+    <div class="g-lomb" style="left: calc(3mm + 160mm + @@LOMBADA@@mm)"></div>
+    <div class="g-seg" style="left: 13mm; top: 13mm; width: 140mm; height: 210mm"></div>
+    <div class="g-seg" style="left: calc(3mm + 160mm + @@LOMBADA@@mm + 10mm); top: 13mm; width: 140mm; height: 210mm"></div>
+  </div>
+</div>
+</body>
+</html>

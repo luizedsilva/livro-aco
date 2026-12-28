@@ -1,0 +1,102 @@
+project:
+  type: book
+  resources:
+    - xcc/cc.wasm
+    - xcc/xcc-fs.json
+    - xcc/xcc-*.js
+    - xcc/xcc-editor.css
+    - xcc/LICENSE-xcc
+    - python/*.py
+    - simuladores/*.js
+    - simuladores/*.css
+
+lang: pt-BR
+language:
+  environment-proof-title: "Demonstração"
+
+# Na folha de rosto e no site aparece só o ano da publicação.
+date-format: "YYYY"
+
+# O Quarto escreve "Appendix A" no título dos apêndices (HTML e DOCX)
+# mesmo com lang: pt-BR.
+crossref:
+  appendix-title: "Apêndice"
+
+licence: "CC BY-NC-SA 4.0"
+
+number-depth: 2
+
+filters:
+  - sem-comentarios.lua
+  - dedicatoria.lua
+  - c-executavel.lua
+  - simuladores.lua
+  - path: epub-valido.lua     # tira do EPUB atributos que o XHTML não aceita
+    at: post-render
+
+syntax-highlighting: github
+
+book:
+  title: "Inteligência de Bando"
+  subtitle: "Colônia de formigas e lógica paraconsistente, com códigos em C e Python"
+  author:
+    - "Luiz Eduardo da Silva"
+    - "Germano Lambert Torres"
+  date: today
+  site-url: https://luizedsilva.github.io/livro-aco/
+  repo-url: https://github.com/luizedsilva/livro-aco
+  cover-image: capa-livro-aco/exportacao/ebook-capa-1600x2300.jpg
+  cover-image-alt: "Capa do livro Inteligência de Bando: seis cidades ligadas por trilhas de feromônio, com formigas na melhor rota, e o quadrado da lógica paraconsistente"
+  chapters:
+    - index.qmd               # prefácio (página inicial do site)
+    - chapters/dedicatoria.qmd
+    - part: "Otimização e heurísticas"
+      chapters:
+        - chapters/1-problemas-de-otimizacao.qmd
+        - chapters/2-heuristicas-e-busca-local.qmd
+        - chapters/3-das-formigas-ao-algoritmo.qmd
+    - part: "Otimização por colônia de formigas"
+      chapters:
+        - chapters/4-ant-system.qmd
+        - chapters/5-variantes-da-colonia-de-formigas.qmd
+        - chapters/6-convergencia-parametros-e-experimentos.qmd
+        - chapters/7-formigas-no-dominio-continuo.qmd
+    - part: "Lógica paraconsistente"
+      chapters:
+        - chapters/8-contradicao-e-logicas-nao-classicas.qmd
+        - chapters/9-logica-paraconsistente-anotada.qmd
+        - chapters/10-decidir-com-a-logica-paraconsistente.qmd
+    - part: "A formiga paraconsistente"
+      chapters:
+        - chapters/11-a-formiga-paraconsistente.qmd
+        - chapters/12-restabelecimento-de-redes-eletricas.qmd
+        - chapters/13-despacho-economico-de-carga.qmd
+        - chapters/14-modelar-um-problema-novo.qmd
+    - chapters/referencias.qmd
+  appendices:
+    - chapters/a-notacao-e-parametros.qmd
+    - chapters/b-respostas-dos-exercicios.qmd
+    - chapters/c-programas-em-python.qmd
+    - chapters/sobre-os-autores.qmd
+
+bibliography: chapters/referencias.bib
+csl: abnt.csl
+
+format:
+  html:
+    theme:
+      - cosmo
+    css: styles.css
+    code-copy: true
+
+  pdf:
+    documentclass: book
+    geometry: "paperwidth=17cm,paperheight=24cm,margin=2cm"
+    include-in-header: include-in-header.tex
+    template-partials:
+      - before-body.tex
+
+  epub:
+    css:
+      - styles.css
+      - epub.css

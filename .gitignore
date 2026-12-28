@@ -1,0 +1,19 @@
+/.quarto/
+/_book/
+/_kdp/
+*_files/
+**/*.quarto_ipynb
+__pycache__/
+
+/.luarc.json
+/index.aux
+/index.log
+/index.tex
+/index.toc
+*.sav.tmp
+.claude/
+todo.txt
+pendencias*.txt
+
+# dados de terceiros: distribuição a confirmar (cap. 12)
+chapters/images/cap12-rede201.txt

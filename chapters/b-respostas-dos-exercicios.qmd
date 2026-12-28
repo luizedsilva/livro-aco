@@ -1,0 +1,197 @@
+# Respostas dos exercícios {#sec-respostas-dos-exercicios}
+
+As respostas são curtas de propósito: servem para conferir o caminho, não para substituí-lo. Tente primeiro.
+
+Nos exercícios que pedem um programa, damos o resultado e a ideia principal. Os números vêm de execuções com o gerador e a semente do livro. Se você sorteou em outra ordem, os seus serão um pouco diferentes, mas a conclusão deve ser a mesma.
+
+## Problemas de otimização (@sec-otimizacao) {.unnumbered}
+
+1. \(a\) Variáveis: o professor, a sala e o horário de cada aula. Restrições: ninguém em dois lugares ao mesmo tempo. Objetivo: por exemplo, o mínimo de janelas. Discreto. (b) Variáveis: temperatura e pressão. Restrições: os limites do forno e a qualidade do produto. Objetivo: o gás gasto. Contínuo. (c) Variáveis: levar ou não cada objeto. Restrição: até 10 kg. Objetivo: o maior valor total. Discreto.
+2. $3{,}606 + 3{,}606 + 4{,}472 + 5{,}385 + 4{,}472 + 2{,}236 = 23{,}777$.
+3. São três: 1, 2, 3, 4; 1, 2, 4, 3; e 1, 3, 2, 4. A fórmula dá $3!/2 = 3$.
+4. Com ida e volta diferentes, cada sentido é outro roteiro: $(n-1)!$, ou 120 com seis cidades. Sem a volta, e com a saída fixa no depósito, também são $(n-1)!$ caminhos.
+5. Três. O limite é $1{,}05 \times 22{,}467 = 23{,}590$, e ficam abaixo dele os roteiros de 22,467, 23,231 e 23,325.
+6. Com seis cidades, quase nada: as chamadas caem de 326 para 317. Com as dez primeiras das 20 cidades do capítulo, caem de 986.410 para 191.736. O resultado continua ótimo, porque as distâncias não são negativas: um trecho que já passou do melhor roteiro só pode crescer. A poda rende mais se o programa começar com uma boa rota.
+7. $100^2 = 10^4$, $100^5 = 10^{10}$ e $100^{13} = 10^{26}$. O último número é da ordem dos roteiros de 27 cidades. A grade também explode, e nem garante o ótimo, que pode estar entre dois pontos.
+8. Não. Igualar as derivadas dá $P_1 = 283{,}3$, acima do limite de 250. O ótimo fica na borda: $P_1 = 250$ e $P_2 = 200$, com custo de R\$ 6.950,00 por hora.
+9. Um dia tem 1.440 minutos. De 14 para 16 cidades, o trabalho cresce $14 \times 15 = 210$ vezes; para 17, 3.360 vezes. Resolve 16. O computador cem vezes mais rápido chega a 18.
+10. Guarde, junto de `custo[s][j]`, a cidade `i` que deu o mínimo. No fim, volte de `j` para `i`, retirando `j` do conjunto. Com `N` igual a 12, o ótimo é 26,298, no roteiro 12, 10, 6, 3, 7, 8, 11, 9, 1, 5, 2, 4.
+
+## Heurísticas e busca local (@sec-heuristicas) {.unnumbered}
+
+1. A rota é 5, 3, 1, 2, 4, 6, com 25,113. A aresta mais longa é a 2–4, de 7,071, escolhida no quarto passo, quando só restavam as cidades 4 e 6.
+2. Saem $2{,}236 + 7{,}000$ e entram as arestas 1–4 e 3–5, $3{,}606 + 4{,}123$. O ganho é 1,507, e a rota passa de 24,832 a 23,325. O 2-opt faria a troca.
+3. São cinco, como em $5 \times 2 / 2$: 1, 3, 2, 4, 5; 1, 4, 3, 2, 5; 1, 2, 4, 3, 5; 1, 2, 5, 4, 3; e 1, 2, 3, 5, 4.
+4. Oito: 5, 8, 11, 14, 16, 17, 18 e 19. O melhor início antes do 2-opt, a cidade 5, com 34,463, também chega ao ótimo. Mas a ordem não se mantém: a cidade 8 começa com 42,760 e chega, e a cidade 1, com 35,182, para em 35,140.
+5. As cidades (2; 1), (5; 6), (4; 3) e (2; 4) servem. A melhor das quatro rotas do vizinho mais próximo mede 14,229, e o ótimo, 12,596.
+6. Em 100 rotas, a melhor troca usa menos da metade das trocas (15,1 contra 32,3, em média) e termina um pouco melhor (35,110 contra 35,471). Mas cada troca exige examinar todos os pares, e o tempo foi cerca de quatro vezes maior.
+7. Sozinha, a inserção é pior que o 2-opt: média de 36,882, com 11 ótimos em 100, contra 35,471 e 22. As duas em sequência dão 34,849 e 44 ótimos. Uma vizinhança escapa dos ótimos locais da outra.
+8. Com rotas novas, vira a busca local com vários inícios. Com uma única troca do 2-opt, a busca local pode simplesmente desfazê-la, e parte do esforço se perde. Com 200 repetições nas 20 cidades, as três versões chegam ao ótimo em pelo menos 98% das execuções: a instância é pequena demais para separá-las.
+9. Com 20.000 trocas sorteadas, o recozimento chegou ao ótimo em 445 de 1.000 execuções, com média de 34,809. A busca local iterada, com 200 perturbações, chegou em 987. Um resfriamento mais lento ajuda o recozimento, ao preço de mais tempo. Guarde sempre a melhor rota vista, que pode não ser a última.
+10. Há dois mínimos locais: $x \approx -1{,}473$, com $f = -5{,}444$, que é o global, e $x \approx 1{,}347$, com $f = -2{,}619$. Entre eles, há um máximo local em $x \approx 0{,}126$. A busca que parte de 2 para em 1,3, no vale errado.
+
+## Das formigas ao algoritmo (@sec-formigas) {.unnumbered}
+
+1. Um atalho na grama: a marca é o chão batido, lida por quem passa, e some se ninguém mais passar. As avaliações de um restaurante na internet: a marca é a nota, lida por quem procura onde comer, e costuma ficar, mesmo que o lugar mude. Falta evaporação.
+2. 0,692, 0,543 e 0,992. No segundo caso há muito feromônio, mas quase igual nos dois ramos. O que dá segurança é a diferença.
+3. Em cada ponta, cada ramo recebe uma formiga a cada 4 segundos. Quem **sai** do ninho deixa cerca de 15 marcas em cada ramo. Quem **chega** do alimento deixa cerca de 10 no curto, pois partiu até o instante 40, e nenhuma no longo, onde a primeira só está chegando. São cerca de 25 contra 15.
+4. A chance do ramo curto é $4{,}90 / 8{,}80 = 0{,}56$, e o sorteio manda seis formigas por ele. Então $0{,}9 \times 4{,}90 + 6 = 10{,}41$ e $0{,}9 \times 3{,}90 + 4 \times 0{,}5 = 5{,}51$. A fração é $10{,}41 / 15{,}92 = 0{,}65$.
+5. Com expoente 1, nenhuma colônia se decide: as oito terminam entre 41% e 59%. Com 4, todas terminam em 0% ou 100%. O expoente é o ganho do amplificador. Com 1, a escolha só reproduz a proporção que já existe.
+6. Com 1. As marcas fracas passam a pesar, e as primeiras formigas decidem: em 5.000 colônias, o lado preferido pelas dez primeiras venceu em 99% das vezes, contra 79% com 20 e 66% com 100. Com 100, a maioria das colônias não chega a se decidir em mil formigas.
+7. Em `simula`, só marque a entrada quando `p` for 1, e a chegada quando `p` for 0. Com $r = 2$, o curto recebe mais de 80% das formigas em 387 simulações, e o longo, em 315. Na versão original, eram 623 e 138. A vantagem quase some, como previsto. No ninho, o ramo curto ainda recebe as primeiras marcas um pouco antes.
+8. Para três ramos, $p_A = (20+A)^2 / [(20+A)^2 + (20+B)^2 + (20+C)^2]$. Com 20, 30 e 40 segundos, cada ramo recebeu mais de metade das últimas 500 formigas em 499, 272 e 158 de mil simulações, nessa ordem. Nas outras, nenhum passou da metade.
+9. Com o limite, a colônia muda para o curto em 0, 0, 915, 1.000, 977 e 749 execuções, para $\rho$ de 0 a 0,9. Sem ele, os valores altos de $\rho$ falhavam, porque um ramo podia ficar quase sem feromônio antes de ser explorado. O limite mantém viva a alternativa, e é essa a ideia do MAX-MIN Ant System. Com $\rho$ de 0 ou 0,01, ele não ajuda: o problema ali é o excesso de feromônio antigo.
+10. Trocar, às vezes; manter, não na maioria. Com 4.000 formigas, o melhor resultado aparece perto de $\rho = 0{,}02$, e só em 34 de mil simulações o curto recebe mais de 80%. Mesmo com 12.000 formigas, são menos de 200. Com depósito igual nos dois ramos, a evaporação sozinha não resolve.
+
+## Ant System (@sec-ant-system) {.unnumbered}
+
+1. As distâncias a partir da cidade 1 são 3,606 (cidades 2 e 4), 5,831 (5) e 5,099 (6). As probabilidades são 34,7% para a 2, 34,7% para a 4, 13,3% para a 5 e 17,3% para a 6.
+2. Para as cidades 1, 2, 3, 5 e 6, nessa ordem: com $\beta = 0$, 20% cada uma; com $\beta = 1$, 24,0%, 12,2%, 27,4%, 12,4% e 24,0%; com $\beta = 5$, 25,0%, 0,9%, 48,2%, 0,9% e 25,0%. Quando $\beta$ cresce, a escolha se aproxima da do vizinho mais próximo.
+3. As somas acumuladas são 0,261 (cidade 1), 0,329 (2), 0,669 (3), 0,738 (5) e 1 (6). Com 0,30, ela iria para a cidade 2; com 0,95, para a 6.
+4. As formigas 3, 5 e 6. O valor é $0{,}9 \times 0{,}2416 + 2/22{,}467 + 1/26{,}236 = 0{,}3446$, como na matriz.
+5. Com $\rho = 0{,}1$, depois de 44 iterações, pois $0{,}9^{43} > 0{,}01 > 0{,}9^{44}$. Com $\rho = 0{,}5$, depois de 7.
+6. Se todo $\tau$ vira $c\,\tau$, cada parcela da @eq-as-escolha é multiplicada por $c^\alpha$, no numerador e no denominador, e o fator se cancela. Por isso só importa a razão entre os feromônios.
+7. A distância é zero, a visibilidade é infinita, e a soma também. Nenhuma comparação da roleta dá certo, e `escolheproximo` devolve sempre a última cidade livre, sem avisar. Junte as duas cidades em uma, ou use uma distância mínima, como 0,001.
+8. Guarde em `ultima` a iteração da última melhora e pare quando `t - ultima` for 20. Com as seis cidades, a melhor rota aparece já na primeira iteração, e o programa para na 21.
+9. Nas 20 cidades do capítulo, com a parada do exercício anterior, a colônia chega a 34,377 na iteração 67 e para na 87. O vizinho mais próximo mede 35,182.
+10. Em 10 sementes, a melhor rota apareceu em média na iteração 51 sem o 2-opt, e na 4 com ele. Com a busca local, as dez execuções chegaram ao ótimo; sem ela, oito, em 100 iterações.
+11. Elas ignoram o comprimento da rota: uma rota ruim recebe quase tanto quanto uma boa. Em 50 cidades, com 300 iterações e 50 sementes, a melhor rota mediu em média 58,54 com o depósito do capítulo, 58,69 com a quantidade constante e 59,29 com a inversamente proporcional a $d_{ij}$. A diferença entre as duas primeiras é pequena, e em 20 cidades desaparece.
+
+## Variantes da colônia de formigas (@sec-variantes) {.unnumbered}
+
+1. Elitista com $e = 3$: a melhor rota acrescenta $3/22{,}467 = 0{,}1335$, e o melhor ciclo recebe 60% do depósito. Ranking com $w = 3$: depositam as formigas 3 e 6, com pesos 2 e 1, e a melhor rota, com peso 3. As três são o mesmo ciclo, que recebe 100%.
+2. $\sum_{r=1}^{w-1}(w - r) = (w-1) + \cdots + 1 = w(w-1)/2$. Somando $w$, dá $w(w+1)/2$. Na versão elitista, o peso total é $m + e$.
+3. $\tau = 1/50 + (0{,}001 - 1/50) \times 0{,}9^{10} = 0{,}0134$, já dois terços do caminho até 0,02.
+4. Cada uso o aproxima de $\tau_0$. Esse é também o menor valor possível, pois tudo começa em $\tau_0$ e os depósitos são maiores que ele.
+5. $\tau_{max} = 1/(0{,}02 \times 57) = 0{,}877$ e $\tau_{min} = 0{,}877/100 = 0{,}00877$. A razão entre os dois é $2n = 100$. São 228 iterações com $\rho = 0{,}02$ e 44 com $\rho = 0{,}1$. O número depende de $\rho$ e de $n$, mas não de $L$.
+6. Sem o limite, a colônia estagna: em 50 sementes, a média da colônia termina em 34,41, igual à da melhor rota, e todas as formigas fazem o mesmo ciclo. Com ele, a média é 39,36, e duas rotas diferem em cerca de quatro arestas. A colônia parece pior, mas continua procurando, e a melhor rota média é um pouco menor, 34,38.
+7. Em 20 cidades, com 60 iterações, a melhor da iteração chega ao ótimo em 70 de 100 execuções, e a melhor desde o início, em 55. Com 1.000, as duas chegam sempre. Em 50 cidades, com 1.000 iterações, as médias são 56,86 e 57,01. Repetir a mesma rota restringe a busca cedo demais.
+8. Em 50 cidades, com 2.000 iterações e 25 sementes, a média cai de 57,00 para 56,63, com cerca de 17 reinícios por execução. O número de execuções que chegam a 56,53 quase não muda, de 10 para 9. O reinício salva as execuções que parariam em rotas ruins.
+9. São 19 chamadas a menos por iteração, com 20 formigas. O resultado piora: em 10 iterações, a versão completa acha o ótimo em 100 de 100 execuções, e a econômica, em 92. Em 50 cidades, as médias são 56,66 e 58,52. Com o mesmo **tempo**, e não o mesmo número de iterações, a comparação seria mais justa.
+10. Com 200 cidades, 200 formigas e 100 iterações, as listas reduziram o tempo a cerca de um sétimo. E a rota melhorou: 114,08 contra 126,69. Sem as cidades distantes na roleta, sobram menos escolhas ruins.
+11. Na instância da semente 7, com 25 execuções, as médias com 1.000 rotas mantêm a ordem, com o ACS bem à frente (63,56). Com 100.000, o MAX-MIN de $\rho = 0{,}02$ volta a ter a menor média (61,32) e o menor desvio (0,05). No meio, com 10.000, o ranking (61,57) fica à frente do elitista (61,70), o contrário do que ocorreu na tabela. As conclusões gerais se mantêm; as diferenças pequenas, não.
+
+## Convergência, parâmetros e experimentos (@sec-experimentos) {.unnumbered}
+
+1. As rotas têm em comum as arestas 2–3, 4–5, 5–6 e 6–1; logo, $d = 6 - 4 = 2$. É também a menor distância possível: trocando uma só aresta, não se fecha outro ciclo.
+2. Com $\lambda = 0{,}05$, o limite é $0{,}02 + 0{,}05 \times 0{,}88 = 0{,}064$, e contam três. Com $\lambda = 0{,}1$, é 0,108, e contam duas.
+3. No MAX-MIN. Na iteração 100, a distância é 4,9, contra 7,0 no Ant System. No MAX-MIN, só uma formiga deposita, e o feromônio se concentra; o limite inferior impede que a distância chegue a zero. No Ant System, todas as rotas recebem depósito, e as diferenças entre as arestas são menores.
+4. Por exemplo, $\alpha = 4$ e $\rho = 0{,}5$ no Ant System. Em 100 sementes, a distância chegou a zero antes da iteração 30 em 89. A melhor rota mediu em média 35,34, 2,8% acima do ótimo, e só cinco execuções o encontraram. Convergir depressa não é acertar.
+5. A mediana é 34,38 nos dois casos e não mostra nada, porque mais da metade das execuções já acha o ótimo com 60 iterações. O maior valor quase não muda, de 35,18 para 35,14. Quem mostra o ganho é a média, que cai de 34,47 para 34,42, e o desvio-padrão, de 0,23 para 0,17.
+6. São $\binom{6}{3} = 20$ divisões. Só duas dão uma diferença tão grande quanto a observada, a original e a trocada: $p = 2/20 = 0{,}1$. Não pode ser menor: com três execuções de cada, nenhum resultado fica abaixo de 0,05.
+7. Troque o embaralhamento por uma repetição que soma `v[i]` ou `-v[i]`, conforme `sorteio() < 0.5`, e compare o módulo da média com o observado. Para conferir: com as diferenças 1, 2, 3, 4 e 5, só as duas somas extremas, entre $2^5 = 32$, igualam a observada, e o valor-p fica perto de 0,0625.
+8. O primeiro precisa de 29 execuções. O segundo, de 9, que custam $9 \times 4 = 36$ unidades de tempo. O primeiro chega antes, embora acerte menos.
+9. Com $\alpha = 4$, 500 iterações e 25 sementes, a média caiu de 34,76 para 34,48, e os ótimos passaram de 1 para 4. Foram cerca de cinco reinícios por execução. Uma colônia que já convergiu só gasta tempo.
+10. Resposta livre. As perguntas que mais ficam sem resposta costumam ser a segunda, se o concorrente também foi ajustado, e a terceira, se as instâncias de teste ficaram fora do ajuste.
+
+## Formigas no domínio contínuo (@sec-continuo) {.unnumbered}
+
+1. Para o guia 1, de valor 3, $\sigma = (1 + 1 + 4 + 1)/4 = 1{,}75$. Para o guia 4, de valor 7, $\sigma = (4 + 3 + 5 + 3)/4 = 3{,}75$. O segundo está longe dos outros, e a busca em torno dele é mais larga.
+2. Os pesos são proporcionais a 1, $e^{-1/4{,}5} = 0{,}801$ e $e^{-4/4{,}5} = 0{,}411$. As probabilidades são 45,2%, 36,2% e 18,6%.
+3. Todos os desvios ficam iguais a zero, e a formiga só repete a mesma solução. Não há saída, a não ser reiniciar o arquivo. É pior que um ótimo local do 2-opt: lá, sabe-se ao menos que nenhuma vizinha é melhor; aqui, o ponto pode nem ser um mínimo.
+4. Em 95 de 100, com os parâmetros do programa e 60 iterações. O menor vale está em $x \approx -1{,}473$. As outras cinco param no vale da direita.
+5. Perde-se a combinação: os valores de uma boa solução funcionam **juntos**, e a mistura de duas boas pode ser ruim. No nosso teste em Rosenbrock, porém, a diferença não apareceu: com 10 variáveis, as medianas foram 4,5 com um guia só e 4,4 com um guia por variável. Com o arquivo já concentrado, os guias são quase iguais.
+6. A grade gasta 101 avaliações, com passo 0,1. O ACO chega a menos de 0,05 do mínimo com 32 avaliações (mediana de mil execuções, contando as 10 iniciais). Com uma casa a mais, a grade precisa de 1.001, e o ACO, de 54. Mas em 4% das execuções ele fica preso em outro vale, e a grade, não.
+7. É preciso limitar o número de tentativas e, se todas falharem, usar o limite. Com o guia dentro do intervalo, a repetição termina, mas pode demorar se $\sigma$ for muito maior que o intervalo. Se o guia estiver fora dele, com $\sigma = 0$, ela nunca termina.
+8. Melhora. Em 100 execuções, a mediana do custo cai de 6.067,75 para 6.013,09, e o ótimo é 6.005,77. O cuidado é recalcular o `f` de todo o arquivo e reordená-lo quando $c$ muda; sem isso, soluções antigas, avaliadas com a penalidade menor, parecem melhores do que são. Mas $c = 20$ fixo foi ainda melhor, com 6.005,72: nesse problema, já basta para fechar o balanço, com erro médio de 0,005 MW.
+9. Os geradores 1 e 3 param em 250 MW, e o 2 completa com 200. A solução é viável e custa R\$ 11.075,00 por hora. O reparo escolhe $P_3$, e é a penalidade que o mantém no limite.
+10. Depende da função. Com 10.000 avaliações e $q = 0{,}1$, a busca local ajudou em Rosenbrock (com 5 variáveis, a mediana caiu de 0,24 para 0,10; com 10, de 4,5 para 3,3). Na esfera, não fez diferença. Em Rastrigin com 5 variáveis, atrapalhou: as execuções que chegaram ao mínimo passaram de 11 para 4 em 30, porque ela puxa a colônia para o vale mais próximo.
+
+## Contradição e lógicas não clássicas (@sec-nao-classicas) {.unnumbered}
+
+1. \(a\) `pq&p>`, sempre verdadeira. (b) `pqq~|&`, depende: tem sempre o valor de $p$. (c) `pq>qp>|`, sempre verdadeira. A última costuma surpreender: para duas frases sem nenhuma relação, ao menos uma implica a outra. É que $\rightarrow$ só compara valores e não fala de causa.
+2. Contradição: a secretaria registra a matrícula ativa, e a biblioteca, trancada. Indefinição: o campo da data de nascimento está vazio. No primeiro caso, o sistema deve guardar os dois registros e pedir uma conferência; no segundo, pedir o dado que falta. Nos dois, deve continuar respondendo sobre o resto.
+3. Passo 1: chove (base). Passo 2: não chove (base). Passo 3: chove **ou** a mesa é azul (de 1). Passo 4: a mesa é azul (de 2 e 3).
+4. Não é trivial, pois falta uma fórmula. Também não pode ser consistente: há infinitos pares formados por uma fórmula e a sua negação, e uma só ausência não desfaz todos. É inconsistente e não trivial, e por isso a sua lógica não pode ser a clássica.
+5. A negação dá A só para A. A conjunção dá A em $A \wedge A$, $A \wedge V$ e $V \wedge A$. A disjunção, em $A \vee A$, $A \vee F$ e $F \vee A$.
+6. Se os operandos valem 1, a negação dá $2 - 1 = 1$, o menor e o maior de 1 e 1 são 1, e a implicação é o maior de $2 - 1$ e 1, que também é 1. Cada conectivo devolve A, e a fórmula inteira vale A, que é um valor aceito. Para recusar uma fórmula sem premissas, é preciso outra interpretação: $p \wedge \neg p$ é recusada com $p = V$.
+7. A clássica responde sim para $r$ e para $\neg r$, como antes. A de três valores responde não para os dois, embora $q$ e $q \rightarrow r$ estejam na base e ninguém discorde de $q$. O contraexemplo tem $p = A$, $q = A$ e $r = F$: a regra é aceita só porque $\neg q$ também é. É a falha do *modus ponens*.
+8. Não. Basta perguntar por uma contradição: `segue(base, n, "pp~&", 2, val)`. Se a resposta é 1, nenhuma interpretação aceita a base, e tudo segue dela. Se é 0, essa fórmula não segue, e a base não é trivial.
+9. A explosão volta: $p$ e $\neg p$ nunca valem V juntas, e não há contraexemplo. O *modus ponens* e o silogismo disjuntivo também voltam. O terceiro excluído falha, com $p$ no valor do meio. Trocou-se uma lógica que tolera contradições por uma que tolera lacunas.
+10. Em `avalia`, a última linha passa a ser `pilha[topo - 1] = pilha[topo - 1] == F ? V : b;`. O *modus ponens* vale: se $p$ é aceita, $p \rightarrow q$ tem o valor de $q$. A lógica continua paraconsistente, pois a explosão e o silogismo disjuntivo ainda falham com $p = A$ e $q = F$. O custo é que $p \rightarrow q$ deixa de ser o mesmo que $\neg p \vee q$.
+
+## Lógica paraconsistente anotada (@sec-anotada) {.unnumbered}
+
+1. \(a\) Supremo F, ínfimo $\bot$. (b) Supremo $\top$, ínfimo V. (c) Supremo $\top$, ínfimo $\bot$. Quando os dois se comparam, o supremo é o maior, e o ínfimo, o menor.
+2. Embaixo, o 1; acima dele, 2 e 3; depois, 4 (ligado ao 2) e 6 (ligado ao 2 e ao 3); no topo, 12, ligado ao 4 e ao 6. O supremo é o mínimo múltiplo comum, e o ínfimo, o máximo divisor comum.
+3. Acima de $a$ e de $b$ estão $c$, $d$ e $e$. Como $c$ e $d$ não se comparam, nenhum dos três é o menor, e falta o supremo. O elemento $\bot$ cria o ínfimo de $a$ e $b$, que também faltava, mas não resolve o supremo. Continua não sendo um reticulado.
+4. A função é `supremo` com as comparações invertidas (`menorig[z][x]` no lugar de `menorig[x][z]`, e assim nas outras). A tabela só tem F quando os dois dizem F, e V quando os dois dizem V; no resto, é P. É a política do consenso: só vale o que as duas fontes confirmam.
+5. Valem $p_F$, $p_\bot$ e $\neg p_V$, que é o mesmo que $p_F$. Não valem $p_V$, $p_\top$ e $\neg p_\top$, que é o mesmo que $p_\top$.
+6. O supremo continua $(0{,}9; 0{,}8)$. Reunir mais fontes nunca diminui o conflito, porque o maior de cada grau só pode ficar igual ou subir. Um único sensor defeituoso contamina o resultado para sempre. Com muitas fontes, convém dar pesos a elas, usar médias ou descartar as que destoam.
+7. $\neg(p \wedge q) = (\max(\lambda_p, \lambda_q);\ \min(\mu_p, \mu_q))$, que é a disjunção de $(\lambda_p; \mu_p)$ e $(\lambda_q; \mu_q)$. Com o complemento, também vale, porque $1 - \min(\mu_p, \mu_q) = \max(1 - \mu_p, 1 - \mu_q)$, e o mesmo, trocando mínimo e máximo, para $\lambda$.
+8. Resposta livre. Por exemplo, $\mu$ vem da frequência e das notas lançadas no semestre, e $\lambda$, de mensalidades em atraso ou de um pedido de trancamento. Perto de V, o aluno frequenta e não há pedido; perto de F, há pedido e nenhuma presença; perto de $\top$, há pedido, e ele continua frequentando; perto de $\bot$, o semestre mal começou.
+9. Só o segmento que liga F a V, em que $\mu + \lambda = 1$. Perderam-se o conflito e a ignorância: dois sensores em desacordo e dois sensores mudos passam a dar respostas parecidas com uma dúvida comum, e o robô não sabe se consulta outro sensor ou limpa a lente.
+10. São $11^6 = 1.771.561$ casos, e a igualdade vale em todos. Com inteiros, os graus são exatos, e o teste com `==` é seguro. Em `double`, somar 0,1 dez vezes dá 0,9999999999999999, e não 1. Nesta fórmula, isso não faria diferença, pois mínimo e máximo só escolhem um dos valores; mas, se o complemento entrasse na conta, `1 - 0.9 == 0.1` seria falso.
+
+## Decidir com a lógica paraconsistente (@sec-decisao) {.unnumbered}
+
+1. \(a\) $GC = 0{,}7$ e $GI = -0{,}1$: V. (b) $GC = -0{,}6$ e $GI = 0{,}2$: F. (c) $GC = 0{,}1$ e $GI = 0{,}1$: empate, que a definição resolve em favor da incerteza, $\top$ → qV. (d) $GC = 0$ e $GI = -0{,}6$: $\bot$.
+2. Somando e subtraindo as duas equações, $\mu = (1 + GI + GC)/2$ e $\lambda = (1 + GI - GC)/2$. O ponto é $(0{,}4; 0{,}2)$.
+3. Com $GC \geq 0$ e $GI \leq 0$, a soma é $(\mu - \lambda) + (1 - \mu - \lambda) = 1 - 2\lambda \leq 1$, pois $\lambda \geq 0$. Com $GC \leq 0$ e $GI \geq 0$, é $(\lambda - \mu) + (\mu + \lambda - 1) = 2\lambda - 1 \leq 1$, pois $\lambda \leq 1$. Com os dois negativos, é $(\lambda - \mu) + (1 - \mu - \lambda) = 1 - 2\mu \leq 1$, pois $\mu \geq 0$.
+4. Pela troca, $GC$ muda de sinal, e $GI$ não muda. Pelo complemento, os dois mudam de sinal. Só a troca preserva o diagnóstico de conflito: com o complemento, $\top$ vira $\bot$.
+5. $GC = 0{,}3$ e $GI = 0{,}1$. O estado é V para $\varepsilon \leq 0{,}3$, e $\top$ para $1 - \varepsilon \leq 0{,}1$, isto é, $\varepsilon \geq 0{,}9$. Entre os dois, há tendências: V → qV até 0,75, e $\top$ → qV a partir daí.
+6. Pela @def-dc-diagnostico, o estado é V quando $GC \geq \varepsilon$, que é a mesma desigualdade lida ao contrário. Falta ver que nenhum outro estado a disputa. F exigiria $GC \leq -\varepsilon \leq 0$, impossível com $GC > 0$. E $\top$ ou $\bot$ exigiriam $|GI| \geq 1 - \varepsilon$, o que, pela @eq-dc-limite, só ocorre junto com V na fronteira, em que V é testado primeiro.
+7. Com $\mu = 1$, $GC = 1 - \lambda$ e $GI = \lambda$. O estado é V se $\lambda \leq 1 - \varepsilon$; caso contrário, $\lambda > 1 - \varepsilon$, e o estado é $\top$. Só esses dois podem ocorrer, sem nenhuma tendência entre eles.
+8. O diagnóstico muda em 137 dos 10.201 pontos. Em 20, um ponto da fronteira passa de estado extremo a tendência; no centro exato, o "?" desaparece; nos outros 116, muda só a tendência. Todos estão em fronteiras entre regiões.
+9. Leia os dois pares, calcule o maior $\mu$ e o maior $\lambda$, chame `diagnostico` e escolha a ação pela primeira letra do resultado. Se houver mais de uma letra, é uma tendência. Para conferir: $(0{,}9; 0{,}1)$ e $(0{,}2; 0{,}8)$, com $\varepsilon = 0{,}5$, dão $\top$, e o robô consulta outro sensor.
+10. Para $\varepsilon = 0{,}5$, em que $2\varepsilon(1 - \varepsilon)$ é máximo e vale 0,5: metade do quadrado. É o meio-termo entre o especialista, que sempre decide, e o neófito, que quase sempre vê conflito ou ignorância. Ali, os dois limites são igualmente exigentes, e as tendências são mais frequentes.
+11. Resposta livre. No alarme, com $p$ = "há fogo", o erro grave é não avisar: um $\varepsilon$ baixo aceita V com pouca evidência, e $\top$ deve disparar o alarme ou chamar alguém. Mas o mesmo $\varepsilon$ baixo também facilita F, e por isso as evidências contrárias precisam ser confiáveis. No filtro, com $p$ = "é indesejada", o erro grave é apagar uma mensagem boa: um $\varepsilon$ alto exige muita certeza, e $\top$ deve deixar a mensagem na caixa de entrada, talvez com um aviso.
+
+## A formiga paraconsistente (@sec-formiga-paraconsistente) {.unnumbered}
+
+1. $\lambda = (0{,}5 - 0{,}2)/(0{,}8 - 0{,}2) = 0{,}5$. Ela segue direto quando $\varepsilon \leq 0{,}5$.
+2. É preciso que $(t/200)^\delta \geq 0{,}5$. Com $\delta = 1$, a partir da iteração 100; com 0,5, da 50; com 2, da 142.
+3. A constante multiplica o numerador e o denominador da @eq-fp-descrenca e se cancela. A constante somada desaparece nas duas subtrações, e $\lambda$ também não muda. No MAX-MIN, os limites do feromônio são proporcionais a $1/L$. Graças à primeira propriedade, medir as distâncias em metros ou em quilômetros não altera nenhuma decisão.
+4. Passam a V três cidades, $c_1$ ($\lambda = 0{,}09$), $c_2$ (0,32) e $c_3$ (0,20), contra duas com $\beta = 2$. Um $\beta$ maior afasta a melhor das outras. Com atrações mais desiguais, há menos motivo para sortear. Em $c_6$, com 0,43, falta pouco.
+5. Restam $c_1$, $c_3$ e $c_6$. As atrações de $c_1$ e de $c_6$ são iguais, 0,0409, e a segunda passa a ser também a pior: $\lambda = 0$, e o estado é V. Não é razoável. A disputa entre a melhor, 0,0490, e a segunda, 0,0409, é a mesma de antes, quando $\lambda$ era 0,79. É o defeito das duas cidades, agora com três.
+6. No empate, $\lambda = 1$; com uma segunda muito ruim, $\lambda$ se aproxima de 0. Na primeira iteração, as decisões diretas caem de 6% para zero. No fim, continuam sendo todas.
+7. Testa se **ler** $\lambda$ serve para alguma coisa ou se basta sortear cada vez menos. Nas 20 cidades, com 30 iterações, $\delta = 0{,}5$ e 30 execuções, a regra cega não ficou atrás: média de 34,46, contra 34,63. Em 30 mapas de 100 cidades, com $\rho = 0{,}02$ e 100 iterações, a do capítulo venceu em todos, por 2,7% em média. O teste não é perfeito: com o mesmo $\delta$, as duas regras não tomam o mesmo número de decisões diretas.
+8. São sempre 20 em 360 decisões, uma por formiga. Em 100 iterações, elas são todas as diretas na iteração 1, 95% na 10, 43% na 30, 10% na 50 e 6% da 70 em diante.
+9. O melhor de vinte aproveita o acaso, porque foi escolhido nos mesmos dados em que é avaliado. E só um dos algoritmos foi ajustado. Melhor: dividir as execuções de ajuste entre os dois, em instâncias separadas, escolher uma configuração para cada um e gastar o resto comparando as duas, aos pares, em instâncias novas.
+10. Na primeira, $\varepsilon = 1$, pois nada se aprendeu. A colônia converge, e o risco é real: menos distância reduz $\varepsilon$, que aumenta as decisões diretas, que reduzem a distância. Nas 20 cidades, com 100 iterações, a distância zerou em média na iteração 22, e só uma de 30 execuções achou o ótimo, contra 26 do MAX-MIN. Um piso para $\varepsilon$ atenua o problema.
+11. Resposta livre. Uma proposta é $\mu = \tau_{\text{próxima}}/\tau_{\text{maior}}$, que vale 1 quando a cidade mais próxima é também a de maior feromônio. Com $\varepsilon = 0{,}5$: $(0{,}9; 0{,}2)$ é V, e a formiga segue direto; $(0{,}9; 0{,}8)$ é $\top$, e ela sorteia entre as duas melhores; $(0{,}2; 0{,}9)$ é F, e ela sorteia entre todas; $(0{,}2; 0{,}1)$ é $\bot$, e ela pode decidir só pela distância.
+
+## Restabelecimento de redes elétricas (@sec-restabelecimento) {.unnumbered}
+
+1. Fechar 3–7, abrir 7–8 e fechar 9–12. A linha 1–2 passa a levar 9, e a 1–10, 10. Trocar 9–12 por 8–11 também serve.
+2. Fechar 3–7, abrir 7–8 e fechar 8–11. A linha 1–6 leva 9, e a 1–10, 10, os mesmos valores da primeira solução.
+3. Não. Fechar 3–7 ou 5–9 religa tudo, mas a linha 1–6 fica com 13. Fechar 9–12 ou 8–11 liga barras que já têm energia: forma um ciclo e deixa as barras 2 a 5 apagadas.
+4. Com duas falhas, restam $n - 3$ linhas ligadas. Para voltar a $n - 1$, é preciso que $k - a = 2$. O total é $k + a = 2a + 2$, que é par.
+5. A carga total passa a 21. Na falha de 1–2, de 1–6 ou de 1–10, sobram dois ramos, que levam no máximo 20: não há solução. O programa mostra que a de 3–4 também não tem. A soma caberia nos três ramos, mas os pedaços que as chaves permitem separar não se encaixam. A condição é necessária, e não suficiente.
+6. Sempre existe: abra primeiro todas as chaves NF e só depois feche as NA. Cada rede intermediária é um pedaço da rede final, e nenhuma linha leva mais do que levará no fim. O preço é deixar mais barras apagadas por algum tempo. Para reduzi-lo, a função pode testar as permutações e escolher, entre as que não têm sobrecarga, a que apaga menos carga.
+7. Nas falhas de uma operação, nada muda. Nas outras, as avaliações passam de 22 para 28 (1–2), de 42 para 56 (1–6 e 6–7), de 85 para 166 (1–10) e de 16 para 24 (10–11). O mínimo é o mesmo em todas.
+8. Só com a roleta, 96 das 100 execuções restabelecem a rede, contra 86. A diferença resiste: em 10.000 execuções, são 96% e 85%. Com 3 iterações, a regra passa a confiar no feromônio quando ele quase nada aprendeu.
+9. Troque o custo 1000 por 1000 mais a soma de prioridade vezes carga das barras apagadas, com um número alto para a barra 12. A formiga também precisa poder parar logo depois de abrir uma chave, sem sobrecarga e com barras apagadas; sem isso, essas soluções nunca são avaliadas.
+10. O custo passa a ser a soma dos tempos, e a melhor solução pode mudar. Na falha de 1–2, se só a chave 7–8 for manual, as soluções de três operações custam 32 minutos. Fechar 3–7, abrir 8–9, fechar 9–12, abrir 4–5 e fechar 5–9 são cinco operações e custam 5 minutos. Por isso, a busca não pode mais parar no primeiro tamanho que tiver solução.
+11. A barra 2 precisa ficar isolada: desligam-se todas as linhas que chegam a ela. A chave 2–3 a separa da barra 3; do lado da fonte, sem chave na linha 1–2, resta desligar o ramo inteiro na saída. No programa, desligue 1–2 e 2–3 e proíba o uso de ambas. Fechar 3–7 ou 5–9 religa as barras 3, 4 e 5, com a linha 1–6 em 10. Não se religa a carga da própria barra 2, que é 3.
+12. A alternância deixa de valer: depois de fechar uma chave sem causar sobrecarga, pode ainda haver barras apagadas, e é preciso fechar outra. Dos 55 pares de falhas, 24 não têm solução, 16 pedem duas operações e 15, quatro. Com dez iterações de dez formigas, a colônia acha o mínimo nas 100 execuções em 19 dos 31 pares com solução. No pior, 1–2 com 11–12, acha em 84.
+
+## Despacho econômico de carga (@sec-despacho) {.unnumbered}
+
+1. Sem o ponto de válvula, 3978,92 + 2839,60 + 1381,95 = 8200,47 \$/h. As válvulas acrescentam 7,57, 170,92 e 2,52, e o total é 8381,48 \$/h. Quase todo o acréscimo vem do gerador 2, que está no meio de um arco.
+2. 100; 174,80; 249,60; 324,40 e 399,20 MW. O limite de 400 não é um deles: fica 0,8 MW acima do último.
+3. Sem válvula, $P = (322{,}72;\ 277{,}88;\ 99{,}40)$, a 6838,62 \$/h, que com as válvulas custariam 7229,21. Com válvula, o ótimo é $(299{,}47;\ 250{,}80;\ 149{,}73)$, a 6863,19 \$/h. O gerador 2 deixa o limite e passa a fechar o balanço, perto da válvula de 249,60. O 1 e o 3 continuam nas mesmas válvulas, e o 1 agora está exatamente na sua.
+4. Com três, abaixo de 250 e acima de 1200 MW. Com treze, abaixo de 550 e acima de 2960 MW.
+5. A potência seria uma divisão por zero. Com $a_i = 0$, o custo incremental é constante, $b_i$: o gerador fica no mínimo se $\lambda < b_i$ e no máximo se $\lambda > b_i$. Se $\lambda = b_i$, qualquer valor serve, e ele absorve o que falta. A bisseção, então, converge para $b_i$, e um passo final precisa fechar o balanço com esse gerador.
+6. Melhora: em 20 buscas, a média cai de 8270,61 para 8237,48. Mas o balanço não fecha dentro da tolerância de 0,01 MW: o erro médio é de 0,035 MW. A multa também não pode ser baixa demais. Com 8, menos que o custo de gerar 1 MW, a colônia prefere pagar a multa, e faltam 600 MW.
+7. A divisão igual foi melhor nos dois casos. Com três geradores e buscas de 8 partidas, acha o ótimo em 87 de 100, contra 4. Com treze, nenhuma chega ao ótimo, mas a média cai de 18067,48 para 18003,33. Repartida, a correção desloca pouco cada gerador e preserva melhor o que a formiga sorteou.
+8. Desenhe uma parábola voltada para cima e dois geradores iguais no mesmo ponto. Passar carga de um para o outro sobe num lado mais do que desce no outro, e a soma cresce nos dois sentidos. O ponto do meio já é o melhor, e nenhum gerador precisa ir a uma válvula ou a um limite.
+9. Escolha o gerador que fecha o balanço e repita: calcule a perda, ajuste a potência dele e recalcule. Com $(300{,}27;\ 400;\ 149{,}73)$, a perda é 8,18 MW, e em quatro passos o gerador 1 se estabiliza em 308,60 MW, com perda de 8,33 MW. Outra saída é resolver a equação do segundo grau nessa potência. O ótimo muda, e as válvulas precisam ser reavaliadas.
+10. O ótimo é 24164,05 \$/h. Com 10 partidas de 200 iterações, 19 das 20 execuções chegam a ele. Com 10 partidas de 50, só 2. Com 32 partidas de 50, que custam quase o mesmo que as 10 longas, chega cerca de metade. Aqui, vale mais ir até o fim do que recomeçar.
+11. Não ajudou. Com partidas de 50 iterações e 100 execuções, os acertos caem de 50 para 27, com probabilidade de 10% por gerador, e para 5, com 30%. O desvio normal da formiga já a leva a outras válvulas, e a troca só acrescenta ruído.
+12. São 24 variáveis por gerador: 72 com três, 312 com treze. Minimiza-se a soma dos custos das 24 horas, com um balanço por hora, os limites e $|P_{i,h} - P_{i,h-1}| \leq 50$. O argumento das válvulas só vale para os geradores com folga na rampa. No ótimo, um gerador pode estar numa válvula, num limite ou preso, pela rampa, ao valor da hora vizinha, e a enumeração hora a hora deixa de bastar.
+
+## Modelar um problema novo (@sec-modelagem) {.unnumbered}
+
+1. Resposta livre. Para a grade de provas: os componentes são pares (prova, horário); as opções, os horários sem conflito de alunos; o feromônio fica no par; a heurística prefere as provas com mais conflitos e os horários mais vazios; o custo soma as provas não marcadas, com peso alto, e os alunos com duas provas no mesmo dia; a referência é a grade do ano anterior ou uma regra gulosa.
+2. `comeca` inicia dois espaços livres; `opcoes` exige que o item caiba nos dois e usa, por exemplo, o valor dividido pela soma das frações de peso e de volume; `aplica` desconta dos dois; `custo` não muda. Na programação dinâmica, a tabela ganha uma dimensão, e o tempo é multiplicado pela capacidade em volume.
+3. Encontra 34 em cem, contra 83, e a perda média sobe de 0,08% para 0,67%. O feromônio sozinho aprende alguma coisa, mas em 50 iterações a heurística faz a maior parte do trabalho.
+4. Com os expoentes 2, 4, 8, 16 e 64, são 0, 15, 63, 87 e 81 ótimos. Quando o expoente cresce sem limite, cada formiga pega sempre o item de maior razão: é a regra gulosa. O melhor valor está no meio, onde ainda há algum sorteio.
+5. Não pode terminar pior, porque `melhor` só é trocado por um custo menor. Com 50 itens e o quadrado da razão, a colônia terminava pior que a gulosa em 79 de cem mochilas; agora, em nenhuma, e a supera em 52. Os ótimos passam de 1 para 23. Com o expoente 16, o ganho quase desaparece.
+6. Resposta livre. Uma estratégia comum é começar pelos clientes mais distantes e juntar vizinhos na mesma direção. Em $\eta$, isso vira a **economia** de atender $i$ e $j$ na mesma viagem, $d_{i0} + d_{0j} - d_{ij}$, no lugar de $1/d_{ij}^2$.
+7. Não ajudou. Nas vinte sementes, as duas versões chegam ao ótimo em 6, e a média é 539,41 com um sentido e 542,01 com dois. Em cem sementes, são 31 e 34 ótimos. A simetria está no custo, mas a memória dobrada não rendeu.
+8. Cinquenta e sete, contra 31 sem o 2-opt nas mesmas sementes.
+9. Muda `opcoes`, que só devolve clientes a que ainda se chega a tempo, e `aplica` passa a avançar o relógio. Quando ninguém mais cabe, o furgão volta, e outro sai, com o relógio no início. Se só há um furgão, a construção termina com entregas por fazer, e o custo soma uma multa alta para cada uma.
+10. O componente é o par (cidade atual, próxima), e o último passo volta à cidade inicial. Com 20 formigas, 300 iterações e 50 sementes, o modelo genérico acha o ótimo em 41, e em 47 com depósito nos dois sentidos. O Ant System acha nas 50. Com 60 iterações, a diferença é maior: médias de 35,78 e 34,40. A colônia genérica aprende mais devagar, com $\rho = 0{,}05$ e um só depósito por iteração.
+11. Compare as duas versões nas mesmas instâncias e com as mesmas sementes, com $\delta$ fixado antes ou escolhido em outras instâncias. Com 50 itens e o quadrado da razão, a regra com $\delta = 0{,}5$ reduz a perda de 1,04% para 0,51%. Com o expoente 16, não há ganho: 88 ótimos, contra 91. Nas entregas, também não: 30 ótimos em cem, contra 31. Mais uma vez, ela compensa uma heurística mal calibrada.
+12. Critérios para avaliar o projeto: as seis perguntas do roteiro estão respondidas; um programa separado confere se as soluções são viáveis; a referência é séria, com pelo menos uma regra gulosa ou uma busca local; as instâncias de ajuste não são as do teste; a comparação é feita aos pares, com a variação informada; e a conclusão aponta ao menos um caso em que outro método é melhor.

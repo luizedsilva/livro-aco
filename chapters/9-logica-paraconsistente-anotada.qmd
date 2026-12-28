@@ -1,0 +1,454 @@
+# Lógica paraconsistente anotada {#sec-anotada}
+
+::: {.callout-note title="Objetivos do capítulo"}
+- Reconhecer um reticulado e calcular supremos e ínfimos
+- Interpretar uma proposição anotada e decidir se ela vale
+- Mostrar que a lógica anotada convive com contradições e conserva o *modus ponens*
+- Representar evidências por dois números, a favor e contra
+- Negar, combinar e reunir proposições anotadas com dois valores
+:::
+
+<!-- Base: tese, seções 3.4.1 a 3.4.4 e os conectivos da 3.4.5 -->
+
+O robô do @sec-nao-classicas continua diante da mesa. Já sabemos que o seu programa pode guardar informações contraditórias sem concluir absurdos. Falta decidir o que ele faz com elas, e para isso "contradição" é uma palavra grossa demais.
+
+Se um sensor vê a mesa e o outro não vê, há conflito, e convém consultar um terceiro. Se nenhum dos dois consegue ler nada, não há conflito nenhum; há lentes sujas, e o remédio é outro. E mesmo o conflito tem graus: uma câmera quase segura contra um sensor hesitante não é o mesmo que dois sensores convictos em lados opostos.
+
+A lógica paraconsistente **anotada** prende a cada proposição uma anotação que diz quanta informação há sobre ela, e de que lado. Começaremos com quatro anotações possíveis e chegaremos a uma infinidade.
+
+## Reticulados
+
+Cada sensor pode dizer que a mesa está no lugar, que não está, ou nada. Reunindo os sinais recebidos, restam quatro situações:
+
+| Símbolo | Nome | O que os sensores informam | O que o robô faz |
+|:----:|--------|-------------|---------------|
+| V | verdadeiro | só há sinal a favor | põe a peça na mesa |
+| F | falso | só há sinal contra | não põe a peça |
+| $\top$ | inconsistente | há sinal a favor e contra | consulta outro sensor |
+| $\bot$ | paracompleto | não há sinal | limpa a lente, ajusta o foco |
+
+: As quatro situações do robô. {#tbl-an-robo}
+
+As quatro não estão no mesmo nível. Em $\bot$ não se sabe nada; em V e em F sabe-se alguma coisa; em $\top$ sabe-se até demais. A @fig-an-hasse mostra essa ordem.
+
+![O reticulado das quatro anotações. Quanto mais alto, mais informação.](images/an-hasse.png){#fig-an-hasse width=85% fig-alt="Losango com quatro estados: inconsistente em cima, verdadeiro à direita, falso à esquerda e paracompleto embaixo."}
+
+O desenho é um **diagrama de Hasse**. Escrevemos $x \leq y$ quando $x = y$ ou quando se vai de $x$ até $y$ subindo pelas linhas. Assim, $\bot \leq V$ e $V \leq \top$. Já V e F **não se comparam**: têm a mesma quantidade de informação, mas informações diferentes.
+
+::: {#def-an-reticulado}
+## Reticulado
+Um conjunto com uma relação $\leq$ é um **reticulado** se, para quaisquer elementos $x$, $y$ e $z$:
+
+- $x \leq x$ (reflexiva);
+- se $x \leq y$ e $y \leq x$, então $x = y$ (antissimétrica);
+- se $x \leq y$ e $y \leq z$, então $x \leq z$ (transitiva);
+- existe o **supremo** de $x$ e $y$, o menor dos elementos que são maiores ou iguais a ambos;
+- existe o **ínfimo** de $x$ e $y$, o maior dos elementos que são menores ou iguais a ambos.
+:::
+
+O supremo de V e F é $\top$, o único elemento acima dos dois. O de $\bot$ e V é o próprio V. O programa guarda a relação numa matriz e calcula o supremo pela definição. Na saída, $\top$ aparece como I, de inconsistente, e $\bot$, como P, de paracompleto.
+
+```{.c #an-ret}
+#include <stdio.h>
+
+enum { P, F, V, I };             /* paracompleto, falso,
+                                    verdadeiro, inconsistente */
+char nome[] = "PFVI";
+
+/* menorig[x][y] = 1 se x <= y no reticulado */
+int menorig[4][4] = { {1, 1, 1, 1},
+                      {0, 1, 0, 1},
+                      {0, 0, 1, 1},
+                      {0, 0, 0, 1} };
+
+/* O menor dos elementos que estao acima de x e de y */
+int supremo(int x, int y) {
+    int z, w, ok;
+
+    for (z = 0; z < 4; z++) {
+        ok = menorig[x][z] && menorig[y][z];
+        for (w = 0; w < 4 && ok; w++)
+            if (menorig[x][w] && menorig[y][w] && !menorig[z][w])
+                ok = 0;          /* w tambem esta acima, e z <= w
+                                    nao vale: z nao e o menor */
+        if (ok)
+            return z;
+    }
+    return -1;                   /* nao existe: nao e reticulado */
+}
+```
+
+O que o supremo tem a ver com o robô? Tudo: ele **reúne informações**. O programa cruza o que cada sensor diz e mostra o supremo:
+
+```{.c .executavel inclui="an-ret"}
+//... incluir aqui ret
+int main(void) {
+    int a, b;
+
+    printf("           sensor 2\n");
+    printf("           P F V\n");
+    for (a = P; a <= V; a++) {
+        printf("%s %c ", a == F ? "sensor 1" : "        ", nome[a]);
+        for (b = P; b <= V; b++)
+            printf("%c ", nome[supremo(a, b)]);
+        printf("\n");
+    }
+    return 0;
+}
+```
+
+::: {.content-hidden when-format="html:js"}
+A saída do programa:
+
+```text
+           sensor 2
+           P F V
+         P P F V 
+sensor 1 F F F I 
+         V V I V 
+```
+:::
+
+Quando um sensor se cala (P), vale o que o outro diz. Quando os dois concordam, vale o que disseram. Quando discordam, o resultado é I. Ninguém precisou programar esses casos: eles estão na forma do reticulado.
+
+## Proposições anotadas
+
+Seja $p$ a proposição "a mesa está no lugar". Na lógica paraconsistente anotada, que se representa por $P\tau$, a letra grega $\tau$ indica o reticulado escolhido. Não se afirma apenas $p$: afirma-se $p$ com uma **anotação**, um elemento do reticulado escrito como índice.
+
+- $p_V$: há evidência de que $p$ é verdadeira;
+- $p_F$: há evidência de que $p$ é falsa;
+- $p_\top$: há evidência dos dois tipos;
+- $p_\bot$: não se exige evidência nenhuma.
+
+Uma **interpretação** $I$ associa a cada proposição o que de fato se sabe sobre ela, por exemplo $I(p) = \top$. A fórmula anotada compara as duas coisas: ela pede uma quantidade de informação, e vale se o que se sabe a alcança.
+
+::: {#def-an-valoracao}
+## Valoração
+Dada uma interpretação $I$, a fórmula $p_\mu$ **vale** se $I(p) \geq \mu$ e **não vale** em caso contrário. As fórmulas compostas seguem a lógica clássica: $A \wedge B$ vale se as duas valem; $A \vee B$, se ao menos uma vale; $A \rightarrow B$, se $A$ não vale ou $B$ vale.
+:::
+
+Leia $p_\mu$ como "a informação sobre $p$ é **ao menos** $\mu$". Se $I(p) = \top$, então $p_V$ vale, porque $\top \geq V$; e $p_F$ também vale. Já $p_\bot$ vale sempre, pois não pede nada.
+
+"Não vale" não é o mesmo que "$I(p) \leq \mu$". Com $I(p) = F$, a fórmula $p_V$ não vale, e no entanto F não é menor nem maior que V.
+
+### A negação
+
+A negação de uma fórmula anotada age sobre a anotação: quem tem evidência a favor de $p$ tem evidência contra $\neg p$. Assim,
+$$
+\neg V = F, \qquad \neg F = V, \qquad \neg \top = \top, \qquad \neg \bot = \bot,
+$$
+e $\neg p_\mu$ vale quando $p_{\neg\mu}$ vale. Em particular, $\neg p_V$ é o mesmo que $p_F$. As duas últimas igualdades dizem algo sensato: se os sensores se contradizem sobre $p$, contradizem-se também sobre $\neg p$; e, se nada se sabe sobre $p$, nada se sabe sobre $\neg p$.
+
+Essa regra vale para as fórmulas atômicas. Diante de uma fórmula composta, a negação é a clássica: $\neg(A \wedge B)$ vale quando $A \wedge B$ não vale.
+
+::: {#def-an-interpretacao}
+## Interpretação paraconsistente
+Uma interpretação é **inconsistente** se existem $p$ e $\mu$ tais que $p_\mu$ e $\neg p_\mu$ valem. É **trivial** se $p_\mu$ vale para toda proposição $p$ e toda anotação $\mu$. É **paraconsistente** se é inconsistente e não trivial.
+:::
+
+A interpretação em que $I(p) = \top$ e $I(q) = \bot$ é paraconsistente: $p_V$ e $\neg p_V$ valem, e $q_V$ não vale. A existência dela basta para mostrar que $P\tau$ é uma lógica paraconsistente, no sentido da @def-nc-paraconsistente.
+
+### As regras, outra vez
+
+Vamos repetir o teste do capítulo anterior. Estas funções calculam a valoração de $p_\mu$ e da sua negação:
+
+```{.c #an-valor}
+int nega(int mu) {               /* troca V e F; I e P nao mudam */
+    if (mu == V) return F;
+    if (mu == F) return V;
+    return mu;
+}
+
+/* p com anotacao mu, se a interpretacao de p for ip */
+int vale(int ip, int mu) { return menorig[mu][ip]; }
+
+/* a negacao de p com anotacao mu */
+int valenao(int ip, int mu) { return vale(ip, nega(mu)); }
+```
+
+O programa examina todas as interpretações de $p$ e $q$. Todas as letras têm a anotação V:
+
+```{.c .executavel inclui="an-ret an-valor"}
+//... incluir aqui ret e valor
+/* Regra r: devolve 0 se as premissas valem e a conclusao nao */
+int regra(int r, int ip, int iq) {
+    int p = vale(ip, V), np = valenao(ip, V), q = vale(iq, V);
+
+    if (r == 0) return p || np;            /* sem premissas */
+    if (r == 1) return !(p && np) || q;
+    if (r == 2) return !((p || q) && np) || q;
+    return !(p && (!p || q)) || q;         /* implica: !p || q */
+}
+
+int main(void) {
+    char *texto[4] = {"logo p ou nao p",
+                      "p, nao p, logo q",
+                      "p ou q, nao p, logo q",
+                      "p, p implica q, logo q"};
+    int r, ip, iq, falhas;
+
+    printf("I(p)    p  nao p\n");
+    for (ip = P; ip <= I; ip++)
+        printf("  %c     %d    %d\n", nome[ip],
+               vale(ip, V), valenao(ip, V));
+    printf("\n");
+    for (r = 0; r < 4; r++) {
+        printf("%-23s", texto[r]);
+        falhas = 0;
+        for (ip = P; ip <= I; ip++)
+            for (iq = P; iq <= I; iq++)
+                if (!regra(r, ip, iq)) {
+                    if (falhas == 0)
+                        printf("falha: I(p) = %c, I(q) = %c",
+                               nome[ip], nome[iq]);
+                    falhas++;
+                }
+        printf("%s\n", falhas == 0 ? "vale" : "");
+    }
+    return 0;
+}
+```
+
+::: {.content-hidden when-format="html:js"}
+A saída do programa:
+
+```text
+I(p)    p  nao p
+  P     0    0
+  F     0    1
+  V     1    0
+  I     1    1
+
+logo p ou nao p        falha: I(p) = P, I(q) = P
+p, nao p, logo q       falha: I(p) = I, I(q) = P
+p ou q, nao p, logo q  falha: I(p) = I, I(q) = P
+p, p implica q, logo q vale
+```
+:::
+
+A primeira parte mostra que $p_V$ e $\neg p_V$ podem valer juntas, na linha I, ou falhar juntas, na linha P. Da segunda, três observações:
+
+- a contradição não explode, e o silogismo disjuntivo falha, como na lógica de três valores;
+- o **terceiro excluído** agora também falha, quando nada se sabe sobre $p$. Uma lógica em que isso acontece chama-se **paracompleta**, e daí vem o nome de $\bot$;
+- o ***modus ponens* vale**. A implicação foi definida por "$A$ não vale", e não por "$\neg A$ vale", e essas duas coisas deixaram de ser iguais. O preço cobrado no capítulo anterior não é cobrado aqui.
+
+Com quatro anotações, já se escrevem regras como "se $p_\top$, consulte outro sensor". Falta tratar os graus.
+
+## Anotação com dois valores
+
+Uma câmera não diz apenas sim ou não. Ela diz "reconheço uma mesa com 90% de segurança". Da Costa, Henschen e Subrahmanian propuseram um reticulado em que a anotação é um par de números [@dacosta1990], e o seu uso em controle e robótica foi desenvolvido por Da Silva Filho [@silvafilho1999].
+
+::: {#def-an-par}
+## Anotação com dois valores
+Uma anotação é um par $(\mu, \lambda)$, com $\mu$ e $\lambda$ entre 0 e 1:
+
+- $\mu$ é o **grau de crença**, a evidência favorável à proposição;
+- $\lambda$ é o **grau de descrença**, a evidência contrária.
+
+A lógica que usa essas anotações é a **lógica paraconsistente anotada com dois valores**, ou LPA2v.
+:::
+
+A ordem continua sendo a da informação: $(\mu_1, \lambda_1) \leq (\mu_2, \lambda_2)$ quando $\mu_1 \leq \mu_2$ **e** $\lambda_1 \leq \lambda_2$. As quatro anotações da seção anterior são os extremos: V é $(1; 0)$, F é $(0; 1)$, $\top$ é $(1; 1)$ e $\bot$ é $(0; 0)$.
+
+O ponto delicado é que **os dois graus são independentes**. Numa probabilidade, 0,9 a favor obriga a 0,1 contra. Aqui não: $\lambda$ não é $1 - \mu$. Os dois números vêm de fontes, ou de medidas, diferentes, e nada impede que ambos sejam altos ou baixos. É essa liberdade que permite representar o conflito e a ignorância.
+
+| Proposição | Crença $\mu$ | Descrença $\lambda$ |
+|--------|----------|----------|
+| a mesa está no lugar | semelhança entre a imagem e uma mesa | sinal de espaço vazio no sensor de distância |
+| o equipamento deve ser comprado | força dos argumentos do parecer favorável | força dos argumentos do parecer contrário |
+| o disjuntor abriu | indicação do relé | corrente ainda medida na linha |
+
+: Exemplos de onde vêm os dois graus. {#tbl-an-fontes}
+
+Obter bons valores de $\mu$ e $\lambda$ é uma decisão de quem modela, e a lógica não a toma por ninguém. No @sec-formiga-paraconsistente, eles sairão da comparação entre as cidades que a formiga pode visitar.
+
+### Reunir evidências
+
+O supremo de dois pares é o maior de cada coordenada, e o ínfimo, o menor:
+$$
+\sup = (\max(\mu_1, \mu_2);\ \max(\lambda_1, \lambda_2)), \qquad
+\inf = (\min(\mu_1, \mu_2);\ \min(\lambda_1, \lambda_2)).
+$$
+
+A câmera reconhece a mesa e informa $(0{,}9; 0{,}1)$. O sensor de distância acusa espaço vazio e informa $(0{,}2; 0{,}8)$. Reunidas, as leituras dão $(0{,}9; 0{,}8)$: muita evidência a favor e muita contra. O ínfimo, $(0{,}2; 0{,}1)$, é o pouco em que as duas fontes concordam. A @fig-an-dois-valores mostra os quatro pontos.
+
+![As leituras dos dois sensores, o seu supremo e o seu ínfimo.](images/an-dois-valores.png){#fig-an-dois-valores width=90% fig-alt="Losango graduado com os extremos inconsistente, verdadeiro, paracompleto e falso. As leituras da câmera, perto de V, e do sensor de distância, perto de F, têm supremo perto do topo e ínfimo perto da base."}
+
+A figura tem duas direções. Para cima, cresce a **informação**, a soma dos dois graus. Para a direita, cresce a **verdade**, a diferença entre eles. A primeira ordem serve para reunir fontes; a segunda, para os conectivos. A distinção entre as duas já aparece na lógica de quatro valores que Belnap propôs para computadores que recebem dados de várias fontes [@belnap1977].
+
+## Conectivos
+
+### Negação
+
+Negar uma proposição é trocar os papéis das evidências:
+$$
+\neg(\mu; \lambda) = (\lambda; \mu).
+$$ {#eq-an-negacao}
+
+O que era a favor passa a ser contra. Nos extremos, a regra dá exatamente a negação das quatro anotações: V e F trocam de lugar, $\top$ e $\bot$ ficam onde estão.
+
+### Conjunção e disjunção
+
+Para que "$p$ e $q$" seja bem apoiada, as duas precisam ser: a crença é a **menor** das duas. E basta haver evidência contra uma delas: a descrença é a **maior**. Na disjunção, tudo se inverte.
+$$
+p \wedge q = (\min(\mu_p, \mu_q);\ \max(\lambda_p, \lambda_q))
+$$ {#eq-an-conjuncao}
+$$
+p \vee q = (\max(\mu_p, \mu_q);\ \min(\lambda_p, \lambda_q))
+$$ {#eq-an-disjuncao}
+
+Compare a disjunção com o supremo. As duas usam o maior $\mu$, mas diferem em $\lambda$, e respondem a perguntas diferentes. O supremo reúne **duas fontes sobre a mesma proposição**; a disjunção combina **duas proposições**.
+
+::: {.callout-warning title="Dois níveis"}
+Os conectivos desta seção calculam uma **anotação**, um par de números. Os da @def-an-valoracao dizem se uma fórmula **vale**, sim ou não. Usam os mesmos símbolos por tradição, e o contexto indica de qual se trata.
+:::
+
+As operações em C usam uma estrutura com os dois graus:
+
+```{.c #an-par}
+#include <stdio.h>
+
+typedef struct {
+    double mu, la;               /* evidencia a favor e contra */
+} Par;
+
+double menor(double a, double b) { return a < b ? a : b; }
+double maior(double a, double b) { return a > b ? a : b; }
+
+Par par(double mu, double la) {
+    Par r;
+
+    r.mu = mu;
+    r.la = la;
+    return r;
+}
+
+Par nao(Par p) { return par(p.la, p.mu); }
+
+Par e(Par p, Par q) {
+    return par(menor(p.mu, q.mu), maior(p.la, q.la));
+}
+
+Par ou(Par p, Par q) {
+    return par(maior(p.mu, q.mu), menor(p.la, q.la));
+}
+
+/* supremo do reticulado: reune o que duas fontes informam */
+Par junta(Par p, Par q) {
+    return par(maior(p.mu, q.mu), maior(p.la, q.la));
+}
+```
+
+O robô só deve soltar a peça se a mesa estiver no lugar **e** a peça estiver na garra:
+
+```{.c .executavel inclui="an-par"}
+//... incluir aqui par
+void mostra(char *texto, Par p) {
+    printf("%-22s (%.1f; %.1f)\n", texto, p.mu, p.la);
+}
+
+int main(void) {
+    Par camera = {0.9, 0.1}, distancia = {0.2, 0.8};
+    Par mesa, peca = {0.7, 0.1};
+
+    mesa = junta(camera, distancia);
+    mostra("mesa, pela camera", camera);
+    mostra("mesa, pela distancia", distancia);
+    mostra("mesa, reunidas", mesa);
+    mostra("peca na garra", peca);
+    printf("\n");
+    mostra("nao mesa", nao(mesa));
+    mostra("mesa e peca", e(mesa, peca));
+    mostra("mesa ou peca", ou(mesa, peca));
+    return 0;
+}
+```
+
+::: {.content-hidden when-format="html:js"}
+A saída do programa:
+
+```text
+mesa, pela camera      (0.9; 0.1)
+mesa, pela distancia   (0.2; 0.8)
+mesa, reunidas         (0.9; 0.8)
+peca na garra          (0.7; 0.1)
+
+nao mesa               (0.8; 0.9)
+mesa e peca            (0.7; 0.8)
+mesa ou peca           (0.9; 0.1)
+```
+:::
+
+A conjunção herdou o problema da mesa: $(0{,}7; 0{,}8)$ tem evidência alta dos dois lados. O robô não deve soltar a peça, e sabe por quê: não é que falte a mesa, é que as fontes discordam. A disjunção, por sua vez, está bem apoiada pela câmera e pela garra.
+
+### De volta à lógica clássica
+
+E quando não há conflito nem ignorância? O programa monta as tabelas dos conectivos para os quatro extremos:
+
+```{.c .executavel inclui="an-par"}
+//... incluir aqui par
+char letra(Par p) {              /* so para os quatro extremos */
+    if (p.mu > p.la) return 'V';
+    if (p.mu < p.la) return 'F';
+    return p.mu > 0.5 ? 'I' : 'P';
+}
+
+int main(void) {
+    Par x[4] = { {1, 0}, {0, 1}, {1, 1}, {0, 0} };
+    int i, j;
+
+    printf(" e  V F I P      ou  V F I P      nao\n");
+    for (i = 0; i < 4; i++) {
+        printf(" %c ", letra(x[i]));
+        for (j = 0; j < 4; j++)
+            printf(" %c", letra(e(x[i], x[j])));
+        printf("       %c ", letra(x[i]));
+        for (j = 0; j < 4; j++)
+            printf(" %c", letra(ou(x[i], x[j])));
+        printf("       %c %c\n", letra(x[i]), letra(nao(x[i])));
+    }
+    return 0;
+}
+```
+
+::: {.content-hidden when-format="html:js"}
+A saída do programa:
+
+```text
+ e  V F I P      ou  V F I P      nao
+ V  V F I P       V  V V V V       V F
+ F  F F F F       F  V F I P       F V
+ I  I F I F       I  V I I V       I I
+ P  P F F P       P  V P V P       P P
+```
+:::
+
+Nas duas primeiras linhas e nas duas primeiras colunas de cada tabela, em que só há V e F, estão as tabelas clássicas do @sec-nao-classicas. A LPA2v **estende** esses conectivos: quando a informação é perfeita, dá as mesmas respostas; quando não é, continua funcionando.
+
+O resto da tabela tem uma surpresa: I e P dá F. Uma proposição contraditória e outra desconhecida formam uma conjunção falsa? A conta explica: $(1; 1) \wedge (0; 0) = (0; 1)$. A segunda não oferece nenhuma crença, e a primeira oferece descrença total. Para a conjunção, não sobra nada a favor e há muito contra.
+
+### Outra negação {#sec-an-outra-negacao}
+
+Há outra negação em uso, que toma o complemento de cada grau. É a de Martins [@martins2003], adotada também na tese que deu origem a este livro:
+$$
+\mathord{\sim}(\mu; \lambda) = (1 - \mu;\ 1 - \lambda).
+$$ {#eq-an-complemento}
+
+Quando $\mu + \lambda = 1$, isto é, quando a informação é consistente e completa, as duas negações coincidem: $(0{,}9; 0{,}1)$ vira $(0{,}1; 0{,}9)$ pelas duas. Fora daí, divergem. O complemento leva $\top$ a $\bot$: se os sensores se contradizem sobre $p$, nada se saberia sobre a negação de $p$. Como a troca preserva a quantidade de informação, é a @eq-an-negacao que adotamos. A formiga dos próximos capítulos não nega proposições, e a escolha não altera os algoritmos.
+
+<!-- Revisar (prof. Germano): a tese traz as duas negações; confirmar a escolha da troca. -->
+
+Temos agora um par de números para cada proposição, mas o robô precisa de uma decisão. O par $(0{,}9; 0{,}8)$ é uma contradição ou ainda é uma verdade? E $(0{,}7; 0{,}4)$? Traçar essas fronteiras é o assunto do @sec-decisao.
+
+## Exercícios
+
+1. Dê o supremo e o ínfimo de: (a) F e $\bot$; (b) V e $\top$; (c) $\top$ e $\bot$.
+2. Os divisores de 12 formam um reticulado com a relação "$x$ divide $y$". Desenhe o diagrama de Hasse. O que são, nesse caso, o supremo e o ínfimo?
+3. Considere cinco elementos em que $a$ e $b$ estão abaixo de $c$ e de $d$, e $c$ e $d$ estão abaixo de $e$, sem outras relações além das que decorrem dessas. Mostre que não é um reticulado. Acrescente $\bot$ embaixo. Passa a ser?
+4. Escreva a função `infimo` e monte a tabela dos dois sensores com ela. Que política de decisão ela representa?
+5. Para $I(p) = F$, diga quais destas fórmulas valem: $p_V$, $p_F$, $p_\top$, $p_\bot$, $\neg p_V$, $\neg p_\top$.
+6. Um terceiro sensor informa $(0{,}6; 0{,}3)$ sobre a mesa. Qual é o novo supremo? Reunir mais fontes pelo supremo pode diminuir o conflito? O que isso sugere sobre essa forma de reunir evidências?
+7. Mostre que $\neg(p \wedge q) = \neg p \vee \neg q$ com a @eq-an-negacao. A igualdade vale também com a @eq-an-complemento?
+8. Um cadastro tem $p$ = "o aluno está matriculado". Proponha fontes para $\mu$ e $\lambda$ e descreva um caso próximo de cada extremo.
+9. Num programa, alguém definiu $\lambda = 1 - \mu$ para "simplificar". Que pontos do losango restam? O que se perdeu?
+10. Verifique por programa, com graus de 0 a 1 em passos de 0,1, que $p \wedge (q \vee r) = (p \wedge q) \vee (p \wedge r)$. Use inteiros de 0 a 10 e explique por que são melhores do que `double` nesse teste.

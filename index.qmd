@@ -1,0 +1,83 @@
+# Prefácio {.unnumbered}
+
+<!-- Rascunho: os autores devem ajustar o texto final. -->
+
+Uma formiga não conhece o caminho mais curto até a comida. Ela segue um cheiro no chão, às vezes se desvia, e deixa o seu próprio cheiro por onde passa. Mesmo assim, o formigueiro encontra o caminho. Este livro trata do que os programas de computador aprenderam com isso: resolver problemas de **otimização** difíceis com muitos agentes simples, que compartilham uma memória.
+
+Trata também de uma pergunta menos conhecida. Cada formiga decide com base em indícios que podem ser fracos, ou se contradizer. Como raciocinar com informações assim? A **lógica paraconsistente**, desenvolvida em boa parte no Brasil, aceita a contradição sem que o raciocínio desmorone. O livro reúne os dois assuntos em um algoritmo, a **formiga paraconsistente**, e o aplica a problemas de redes elétricas.
+
+A origem é a tese de doutorado de Luiz Eduardo da Silva, defendida em 2012 na Universidade Federal de Itajubá e orientada por Germano Lambert Torres e Luiz Eduardo Borges da Silva. O texto não é a tese. A teoria foi reescrita para quem está começando, os programas foram feitos de novo e há experimentos novos em todos os temas. Quando um resultado novo não confirma o da tese, ou quando outro método vence as formigas, o livro mostra os números e diz isso.
+
+## Para quem é este livro {.unnumbered}
+
+O livro foi pensado para estudantes de graduação e de pós-graduação em computação e engenharia, e para quem precisa resolver um problema de otimização e quer entender o método que vai usar.
+
+Supõe-se que o leitor saiba programar, no nível de uma disciplina introdutória, e que leia programas em C com vetores, funções e registros. Probabilidade e lógica são apresentadas quando aparecem. Não é preciso conhecer sistemas elétricos: os capítulos [[12](chapters/12-restabelecimento-de-redes-eletricas.qmd)]{.content-visible when-format="html:js"}[-@sec-restabelecimento]{.content-hidden when-format="html:js"} e [[13](chapters/13-despacho-economico-de-carga.qmd)]{.content-visible when-format="html:js"}[-@sec-despacho]{.content-hidden when-format="html:js"} explicam o necessário.
+
+## Organização do livro {.unnumbered}
+
+- **Otimização e heurísticas** mostra por que alguns problemas não podem ser resolvidos por tentativa ([[Capítulo 1](chapters/1-problemas-de-otimizacao.qmd)]{.content-visible when-format="html:js"}[@sec-otimizacao]{.content-hidden when-format="html:js"}), o que se faz nesse caso ([[Capítulo 2](chapters/2-heuristicas-e-busca-local.qmd)]{.content-visible when-format="html:js"}[@sec-heuristicas]{.content-hidden when-format="html:js"}) e como o comportamento das formigas virou algoritmo ([[Capítulo 3](chapters/3-das-formigas-ao-algoritmo.qmd)]{.content-visible when-format="html:js"}[@sec-formigas]{.content-hidden when-format="html:js"}).
+- **Otimização por colônia de formigas** constrói o Ant System, o primeiro da família ([[Capítulo 4](chapters/4-ant-system.qmd)]{.content-visible when-format="html:js"}[@sec-ant-system]{.content-hidden when-format="html:js"}), e as variantes que o superaram ([[Capítulo 5](chapters/5-variantes-da-colonia-de-formigas.qmd)]{.content-visible when-format="html:js"}[@sec-variantes]{.content-hidden when-format="html:js"}). Ensina a ajustar parâmetros e a comparar algoritmos com honestidade ([[Capítulo 6](chapters/6-convergencia-parametros-e-experimentos.qmd)]{.content-visible when-format="html:js"}[@sec-experimentos]{.content-hidden when-format="html:js"}) e leva as formigas a problemas de variáveis contínuas ([[Capítulo 7](chapters/7-formigas-no-dominio-continuo.qmd)]{.content-visible when-format="html:js"}[@sec-continuo]{.content-hidden when-format="html:js"}).
+- **Lógica paraconsistente** começa pela contradição e pelas lógicas que a toleram ([[Capítulo 8](chapters/8-contradicao-e-logicas-nao-classicas.qmd)]{.content-visible when-format="html:js"}[@sec-nao-classicas]{.content-hidden when-format="html:js"}), apresenta a lógica anotada e o seu quadrado de estados ([[Capítulo 9](chapters/9-logica-paraconsistente-anotada.qmd)]{.content-visible when-format="html:js"}[@sec-anotada]{.content-hidden when-format="html:js"}) e a transforma em um programa que decide ([[Capítulo 10](chapters/10-decidir-com-a-logica-paraconsistente.qmd)]{.content-visible when-format="html:js"}[@sec-decisao]{.content-hidden when-format="html:js"}).
+- **A formiga paraconsistente** junta as duas metades do livro ([[Capítulo 11](chapters/11-a-formiga-paraconsistente.qmd)]{.content-visible when-format="html:js"}[@sec-formiga-paraconsistente]{.content-hidden when-format="html:js"}), aplica o resultado ao restabelecimento de uma rede elétrica ([[Capítulo 12](chapters/12-restabelecimento-de-redes-eletricas.qmd)]{.content-visible when-format="html:js"}[@sec-restabelecimento]{.content-hidden when-format="html:js"}) e ao despacho de geradores ([[Capítulo 13](chapters/13-despacho-economico-de-carga.qmd)]{.content-visible when-format="html:js"}[@sec-despacho]{.content-hidden when-format="html:js"}) e termina com um roteiro para modelar um problema novo ([[Capítulo 14](chapters/14-modelar-um-problema-novo.qmd)]{.content-visible when-format="html:js"}[@sec-modelagem]{.content-hidden when-format="html:js"}).
+
+A segunda e a terceira partes são independentes. Há, portanto, três percursos:
+
+| Interesse | Capítulos |
+|:------------------------------------------|:------------------|
+| Colônia de formigas, em uma disciplina de otimização | 1 a 7 e 14 |
+| Lógica paraconsistente e decisão | 8 a 10 |
+| A formiga paraconsistente e as redes elétricas | 1 a 6 e 8 a 12; para o despacho, também 7 e 13 |
+
+Todos os capítulos terminam com exercícios. Alguns pedem só papel; outros, uma alteração em um programa. O último do livro é um projeto, que serve de trabalho de disciplina.
+
+## Como usar os exemplos {.unnumbered}
+
+Os programas estão escritos em **C** e são curtos o bastante para serem lidos inteiros. A saída impressa no texto é a da execução real. Como o gerador de números aleatórios faz parte do programa e começa sempre da mesma semente, você deve obter os mesmos números. Troque a semente para ver outra execução.
+
+Quem prefere **Python** encontra no [[Apêndice C](chapters/c-programas-em-python.qmd)]{.content-visible when-format="html:js"}[@sec-programas-em-python]{.content-hidden when-format="html:js"} a versão de todos eles, com as mesmas saídas. Nos capítulos, o texto se refere sempre ao programa em C.
+
+::: {.content-visible when-format="html:js"}
+Nesta versão online, os programas podem ser executados na própria página, sem instalar nada:
+
+- **Executar** compila o programa e mostra a saída logo abaixo;
+- o código pode ser **alterado** ali mesmo, e **Restaurar** traz de volta o original;
+- **Parar** interrompe um programa demorado;
+- se o programa lê dados, eles ficam na caixa de **entrada**, e você pode trocá-los.
+
+Quando um programa usa funções apresentadas antes no capítulo, elas são incluídas na compilação sem aparecer no editor. Um aviso acima do código diz isso.
+
+Há também **simuladores**, em que você solta a colônia, muda os parâmetros e vê o feromônio se formar. Vale a pena mexer neles antes de ler a explicação.
+:::
+
+::: {.content-hidden when-format="html:js"}
+Para executar um programa no computador, copie-o para um arquivo, ponha as funções apresentadas antes no lugar do comentário `... incluir aqui` e compile com qualquer compilador C, por exemplo o `gcc`:
+
+```bash
+gcc -O2 -o formigas formigas.c -lm
+./formigas
+```
+
+O livro também está disponível online, em <https://luizedsilva.github.io/livro-aco/>. Lá, os programas podem ser alterados e executados no próprio navegador, sem instalar nada. Há também simuladores, em que o leitor solta a colônia, muda os parâmetros e vê o feromônio se formar. Neste volume, cada simulador aparece como uma caixa com o endereço que o abre no celular ou no computador.
+:::
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+\begin{center}
+\qrcode[height=2.5cm]{https://luizedsilva.github.io/livro-aco/}\par\smallskip
+{\footnotesize\url{https://luizedsilva.github.io/livro-aco/}}
+\end{center}
+```
+:::
+
+<!-- Revisar: agradecimentos, se os autores quiserem incluí-los aqui. -->
+
+## Sobre a produção do livro {.unnumbered}
+
+O livro foi produzido com o [Quarto](https://quarto.org/docs/books). Ferramentas de inteligência artificial foram usadas como apoio na organização, na redação, na programação e na revisão do material, a partir da tese. <!-- Revisar: declarar aqui a conferência do conteúdo pelos autores, quando ela terminar. -->
+
+::: {.license}
+![](/cc-by-nc-sa.png){fig-alt="Selo da licença CC BY-NC-SA"}
+
+Este trabalho está licenciado sob a Licença Creative Commons Atribuição-NãoComercial-CompartilhaIgual 4.0 Internacional (CC BY-NC-SA 4.0). É permitido copiar, distribuir e adaptar o material, desde que seja atribuído o devido crédito aos autores, que o uso não tenha fins comerciais e que as obras derivadas sejam distribuídas sob a mesma licença. A venda deste livro por terceiros, impressa ou digital, não é permitida sem autorização dos autores.
+:::

@@ -1,0 +1,276 @@
+# Programas em Python {#sec-programas-em-python}
+
+Este apêndice traz, em Python, todos os programas dos capítulos. Os algoritmos, os nomes das funções e o gerador de números aleatórios são os mesmos do texto. Por isso, com a mesma semente, as saídas também são as mesmas.
+
+Não é uma tradução palavra por palavra. Onde a linguagem oferece um recurso mais direto, como listas, conjuntos e classes, ele foi usado. Leia o programa em C no capítulo e, depois, a versão daqui: a comparação ensina as duas linguagens.
+
+## Como usar {.unnumbered}
+
+Há um arquivo por capítulo, de `cap01.py` a `cap14.py`, e o arquivo `comum.py`, de que todos precisam. Guarde-os na mesma pasta, porque alguns capítulos importam funções de outros. Basta o Python 3.10 ou mais novo, sem nenhuma biblioteca adicional.
+
+A função `programa1` corresponde ao primeiro programa completo do capítulo, `programa2`, ao segundo, e assim por diante. Informe o número do que quer executar; sem número, todos são executados:
+
+```bash
+python3 cap05.py 3
+```
+
+Os dados que o programa em C lê do teclado são, aqui, parâmetros da função, com os valores do texto como padrão. Para mudá-los, chame a função com outros:
+
+```python
+from cap05 import programa3
+programa3(rho=0.02)
+```
+
+Python é bem mais lento que C. A maioria dos programas termina em poucos segundos, mas os de número 3 do @sec-formigas e 3 e 5 do @sec-despacho levam perto de meio minuto. Para experimentos grandes, prefira a versão em C.
+
+::: {.callout-note title="Cuidado com a função sum"}
+Nos trechos que decidem a escolha da formiga, as somas são feitas com um laço, e não com `sum`. Desde a versão 3.12, `sum` corrige o arredondamento das parcelas, e o último algarismo pode ser diferente do que se obtém em C. É pouco, mas basta para mudar um sorteio e, a partir dele, a execução inteira.
+:::
+
+::: {.content-visible when-format="html:js"}
+Para baixar os arquivos, use os links abaixo de cada título. Eles também estão na pasta `python` do repositório do livro.
+:::
+
+::: {.content-hidden when-format="html:js"}
+Os arquivos podem ser baixados na versão online deste apêndice, em <https://luizedsilva.github.io/livro-aco/>.
+:::
+
+## O arquivo comum {.unnumbered}
+
+O gerador é o mesmo dos programas em C. A função `principal` lê o número do programa na linha de comando e recomeça cada um com a semente 42.
+
+::: {.content-visible when-format="html:js"}
+[Baixar `comum.py`](../python/comum.py){download="comum.py"}
+:::
+
+::: {.content-hidden when-format="html:js"}
+Arquivo `comum.py`:
+:::
+
+```python
+{{< include ../python/comum.py >}}
+```
+
+## Problemas de otimização (@sec-otimizacao) {.unnumbered}
+
+O programa 4 guarda uma tabela com meio milhão de subconjuntos e precisa de algumas centenas de megabytes de memória.
+
+::: {.content-visible when-format="html:js"}
+[Baixar `cap01.py`](../python/cap01.py){download="cap01.py"}
+:::
+
+::: {.content-hidden when-format="html:js"}
+Arquivo `cap01.py`:
+:::
+
+```python
+{{< include ../python/cap01.py >}}
+```
+
+## Heurísticas e busca local (@sec-heuristicas) {.unnumbered}
+
+As funções deste arquivo voltam em quase todos os seguintes. Em `doisopt`, a inversão do trecho cabe em uma linha, com as fatias da linguagem.
+
+::: {.content-visible when-format="html:js"}
+[Baixar `cap02.py`](../python/cap02.py){download="cap02.py"}
+:::
+
+::: {.content-hidden when-format="html:js"}
+Arquivo `cap02.py`:
+:::
+
+```python
+{{< include ../python/cap02.py >}}
+```
+
+## Das formigas ao algoritmo (@sec-formigas) {.unnumbered}
+
+O programa 3 é o mais demorado do livro: simula vinte milhões de escolhas.
+
+::: {.content-visible when-format="html:js"}
+[Baixar `cap03.py`](../python/cap03.py){download="cap03.py"}
+:::
+
+::: {.content-hidden when-format="html:js"}
+Arquivo `cap03.py`:
+:::
+
+```python
+{{< include ../python/cap03.py >}}
+```
+
+## Ant System (@sec-ant-system) {.unnumbered}
+
+A colônia vira uma classe. As matrizes e as rotas, que em C são variáveis globais, passam a ser atributos do objeto.
+
+::: {.content-visible when-format="html:js"}
+[Baixar `cap04.py`](../python/cap04.py){download="cap04.py"}
+:::
+
+::: {.content-hidden when-format="html:js"}
+Arquivo `cap04.py`:
+:::
+
+```python
+{{< include ../python/cap04.py >}}
+```
+
+## Variantes da colônia de formigas (@sec-variantes) {.unnumbered}
+
+As variantes herdam da classe `Colonia` e trocam só o que muda.
+
+::: {.content-visible when-format="html:js"}
+[Baixar `cap05.py`](../python/cap05.py){download="cap05.py"}
+:::
+
+::: {.content-hidden when-format="html:js"}
+Arquivo `cap05.py`:
+:::
+
+```python
+{{< include ../python/cap05.py >}}
+```
+
+## Convergência, parâmetros e experimentos (@sec-experimentos) {.unnumbered}
+
+A distância entre rotas usa conjuntos de arestas, e o módulo `statistics` calcula a mediana e o desvio-padrão.
+
+::: {.content-visible when-format="html:js"}
+[Baixar `cap06.py`](../python/cap06.py){download="cap06.py"}
+:::
+
+::: {.content-hidden when-format="html:js"}
+Arquivo `cap06.py`:
+:::
+
+```python
+{{< include ../python/cap06.py >}}
+```
+
+## Formigas no domínio contínuo (@sec-continuo) {.unnumbered}
+
+A classe `Arquivo` recebe a função objetivo como parâmetro. Em C, cada programa traz a sua função `objetivo`.
+
+::: {.content-visible when-format="html:js"}
+[Baixar `cap07.py`](../python/cap07.py){download="cap07.py"}
+:::
+
+::: {.content-hidden when-format="html:js"}
+Arquivo `cap07.py`:
+:::
+
+```python
+{{< include ../python/cap07.py >}}
+```
+
+## Contradição e lógicas não clássicas (@sec-nao-classicas) {.unnumbered}
+
+A função `contraexemplo` faz o papel de `segue`: devolve a interpretação encontrada, ou `None` se a conclusão segue das premissas.
+
+::: {.content-visible when-format="html:js"}
+[Baixar `cap08.py`](../python/cap08.py){download="cap08.py"}
+:::
+
+::: {.content-hidden when-format="html:js"}
+Arquivo `cap08.py`:
+:::
+
+```python
+{{< include ../python/cap08.py >}}
+```
+
+## Lógica paraconsistente anotada (@sec-anotada) {.unnumbered}
+
+As constantes têm os mesmos nomes. A estrutura `Par` vira uma tupla com campos.
+
+::: {.content-visible when-format="html:js"}
+[Baixar `cap09.py`](../python/cap09.py){download="cap09.py"}
+:::
+
+::: {.content-hidden when-format="html:js"}
+Arquivo `cap09.py`:
+:::
+
+```python
+{{< include ../python/cap09.py >}}
+```
+
+## Decidir com a lógica paraconsistente (@sec-decisao) {.unnumbered}
+
+A tradução é quase linha a linha.
+
+::: {.content-visible when-format="html:js"}
+[Baixar `cap10.py`](../python/cap10.py){download="cap10.py"}
+:::
+
+::: {.content-hidden when-format="html:js"}
+Arquivo `cap10.py`:
+:::
+
+```python
+{{< include ../python/cap10.py >}}
+```
+
+## A formiga paraconsistente (@sec-formiga-paraconsistente) {.unnumbered}
+
+A formiga paraconsistente é o MAX-MIN com outra regra de escolha: basta redefinir `escolheproximo`.
+
+::: {.content-visible when-format="html:js"}
+[Baixar `cap11.py`](../python/cap11.py){download="cap11.py"}
+:::
+
+::: {.content-hidden when-format="html:js"}
+Arquivo `cap11.py`:
+:::
+
+```python
+{{< include ../python/cap11.py >}}
+```
+
+## Restabelecimento de redes elétricas (@sec-restabelecimento) {.unnumbered}
+
+A classe `Rede` guarda o estado das chaves, e a classe `ColoniaDeChaves`, o feromônio.
+
+::: {.content-visible when-format="html:js"}
+[Baixar `cap12.py`](../python/cap12.py){download="cap12.py"}
+:::
+
+::: {.content-hidden when-format="html:js"}
+Arquivo `cap12.py`:
+:::
+
+```python
+{{< include ../python/cap12.py >}}
+```
+
+## Despacho econômico de carga (@sec-despacho) {.unnumbered}
+
+O ACO contínuo é o do @sec-continuo, importado de `cap07.py`.
+
+::: {.content-visible when-format="html:js"}
+[Baixar `cap13.py`](../python/cap13.py){download="cap13.py"}
+:::
+
+::: {.content-hidden when-format="html:js"}
+Arquivo `cap13.py`:
+:::
+
+```python
+{{< include ../python/cap13.py >}}
+```
+
+## Modelar um problema novo (@sec-modelagem) {.unnumbered}
+
+As quatro funções do modelo viram métodos. Para um problema novo, escreva outra classe com os mesmos métodos.
+
+::: {.content-visible when-format="html:js"}
+[Baixar `cap14.py`](../python/cap14.py){download="cap14.py"}
+:::
+
+::: {.content-hidden when-format="html:js"}
+Arquivo `cap14.py`:
+:::
+
+```python
+{{< include ../python/cap14.py >}}
+```

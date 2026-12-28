@@ -1,0 +1,562 @@
+# Heurísticas e busca local {#sec-heuristicas}
+
+::: {.callout-note title="Objetivos do capítulo"}
+- Construir uma rota com a heurística do vizinho mais próximo
+- Melhorar uma rota com trocas de duas arestas, o 2-opt
+- Reconhecer um ótimo local e explicar por que a busca para nele
+- Descrever o que uma metaheurística acrescenta a uma heurística
+:::
+
+<!-- Base: tese, seções 2.1.1 e 2.1.2 -->
+
+São sete da manhã, e o caminhão precisa sair com vinte entregas. O problema é o do **caixeiro
+viajante**, do @sec-otimizacao: achar o ciclo mais curto que passa uma vez por cada endereço e volta
+ao depósito. Há cerca de $6 \times 10^{16}$ ciclos possíveis, e testar todos não é uma opção. O
+motorista não precisa do melhor roteiro do mundo; precisa de um bom, agora.
+
+Um método que procura boas soluções em pouco tempo, sem garantir que sejam as melhores, chama-se
+**heurística**. Este capítulo apresenta duas, que trabalham de modos diferentes:
+
+- as **construtivas** montam uma solução do zero, peça por peça;
+- as de **busca local** partem de uma solução pronta e a melhoram com pequenas mudanças.
+
+As duas param cedo demais, e entender por quê leva às **metaheurísticas**, a família da colônia de
+formigas.
+
+## Vizinho mais próximo
+
+A ideia mais simples para construir uma rota é ir sempre à cidade mais perto entre as que faltam. É
+a heurística do **vizinho mais próximo**:
+
+```text
+comece numa cidade qualquer
+enquanto houver cidade não visitada faça
+    vá para a cidade não visitada mais próxima da atual
+fim-enquanto
+volte à cidade inicial
+```
+
+Vejamos com seis cidades, de coordenadas 1 = (2, 2), 2 = (0, 5), 3 = (4, 3), 4 = (5, 0),
+5 = (5, 7) e 6 = (7, 3). Elas vão nos acompanhar pelo livro. A @tbl-hb-vizinho mostra a construção a
+partir da cidade 1.
+
+| Está em | Distâncias às cidades que faltam | Vai para |
+|:-:|:---|:-:|
+| 1 | 2: 3,606; 3: 2,236; 4: 3,606; 5: 5,831; 6: 5,099 | 3 |
+| 3 | 2: 4,472; 4: 3,162; 5: 4,123; 6: 3,000 | 6 |
+| 6 | 2: 7,280; 4: 3,606; 5: 4,472 | 4 |
+| 4 | 2: 7,071; 5: 7,000 | 5 |
+| 5 | 2: 5,385 | 2 |
+| 2 | volta à cidade 1: 3,606 | 1 |
+
+: O vizinho mais próximo a partir da cidade 1. {#tbl-hb-vizinho}
+
+A rota 1, 3, 6, 4, 5, 2 mede 24,832. As três primeiras escolhas são curtas; a quarta, de 4 para 5,
+custa 7. A heurística é **gulosa**: decide pelo que é melhor no momento, sem olhar o que isso
+provoca depois. As cidades deixadas para trás precisam ser visitadas em algum momento, e as últimas
+arestas costumam ser longas.
+
+### O programa
+
+O programa guarda as distâncias numa matriz, e a rota, num vetor com a ordem das cidades. O número de
+cidades, `N`, é definido à parte, para usarmos as mesmas funções com 6 e com 20 cidades. No vetor, as
+cidades são numeradas a partir de 0; na tela, a partir de 1. A função `sorteio` é um gerador de números
+pseudoaleatórios próprio, para que o programa dê o mesmo resultado em qualquer computador.
+
+```{.c #hb-seis}
+#define N 6                      /* numero de cidades */
+```
+
+```{.c #hb-base}
+#include <stdio.h>
+#include <math.h>
+
+double x[N], y[N], d[N][N];
+unsigned int semente = 42;
+
+double sorteio(void) {           /* numero em [0, 1) */
+    semente = (semente * 1103515245u + 12345u) & 0x7fffffffu;
+    return semente / 2147483648.0;
+}
+
+void calculadistancias(void) {
+    int i, j;
+    double dx, dy;
+    for (i = 0; i < N; i++)
+        for (j = 0; j < N; j++) {
+            dx = x[i] - x[j];
+            dy = y[i] - y[j];
+            d[i][j] = sqrt(dx * dx + dy * dy);
+        }
+}
+
+void sorteiacidades(void) {      /* num quadrado de lado 10 */
+    int i;
+    for (i = 0; i < N; i++) {
+        x[i] = (int) (sorteio() * 100 + 0.5) / 10.0;
+        y[i] = (int) (sorteio() * 100 + 0.5) / 10.0;
+    }
+    calculadistancias();
+}
+
+double comprimento(int r[]) {
+    int i;
+    double c = 0;
+    for (i = 0; i < N; i++)
+        c += d[r[i]][r[(i + 1) % N]];
+    return c;
+}
+
+void mostra(int r[]) {
+    int i;
+    for (i = 0; i < N; i++)
+        printf(" %d", r[i] + 1);
+    printf(":  %.3f\n", comprimento(r));
+}
+```
+
+```{.c #hb-vizinho}
+/* monta em r a rota do vizinho mais proximo */
+void vizinhomaisproximo(int inicio, int r[]) {
+    int visitada[N] = {0}, passo, i, j, prox;
+
+    r[0] = inicio;
+    visitada[inicio] = 1;
+    for (passo = 1; passo < N; passo++) {
+        i = r[passo - 1];
+        prox = -1;
+        for (j = 0; j < N; j++)
+            if (!visitada[j] && (prox < 0 || d[i][j] < d[i][prox]))
+                prox = j;
+        r[passo] = prox;
+        visitada[prox] = 1;
+    }
+}
+```
+
+Em cada um dos $n - 1$ passos, a função examina até $n$ cidades. O tempo é proporcional a $n^2$, e
+mil cidades se resolvem num piscar de olhos. O programa lê as seis cidades e monta uma rota a partir
+de cada uma delas:
+
+```{.c .executavel inclui="hb-seis hb-base hb-vizinho" entrada="2 2\n0 5\n4 3\n5 0\n5 7\n7 3"}
+//... incluir aqui a base e vizinhomaisproximo
+int main(void) {
+    int r[N], i;
+
+    for (i = 0; i < N; i++)
+        scanf("%lf %lf", &x[i], &y[i]);
+    calculadistancias();
+    for (i = 0; i < N; i++) {
+        vizinhomaisproximo(i, r);
+        mostra(r);
+    }
+    return 0;
+}
+```
+
+::: {.content-hidden when-format="html:js"}
+A saída do programa:
+
+```text
+ 1 3 6 4 5 2:  24.832
+ 2 1 3 6 4 5:  24.832
+ 3 1 2 5 6 4:  22.467
+ 4 3 1 2 5 6:  22.467
+ 5 3 1 2 4 6:  25.113
+ 6 3 1 2 5 4:  24.832
+```
+:::
+
+O ponto de partida muda o resultado. A partir das cidades 3 e 4, a rota mede 22,467, que é o ótimo
+dessas seis cidades; a partir da 5, 25,113. Como o método é rápido, vale a pena testar todos os
+inícios e ficar com o melhor.
+
+Com mais cidades, porém, nem isso basta. Em instâncias sorteadas de 200 cidades, a rota do vizinho mais
+próximo ficou, em média, 24% acima da melhor que conhecemos (@tbl-hb-comparacao). No pior caso,
+Rosenkrantz, Stearns e Lewis [@rosenkrantz1977] mostraram que, se as distâncias respeitam a
+desigualdade triangular, a rota mede no máximo
+$\tfrac{1}{2}\lceil \log_2 n \rceil + \tfrac{1}{2}$ vezes o ótimo. A garantia existe, mas piora
+quando $n$ cresce.
+
+## Busca local e 2-opt
+
+Olhe a rota da esquerda na @fig-hb-doisopt. As arestas 3–6 e 4–5 se cruzam, e qualquer pessoa que
+visse o desenho as desfaria. A heurística construtiva não pode: ela nunca volta atrás. A
+**busca local** existe para isso.
+
+![Uma troca de duas arestas. Saem 3–6 e 4–5, que se cruzam; entram 3–4 e 6–5.](images/hb-doisopt.png){#fig-hb-doisopt width=90% fig-alt="Dois desenhos das seis cidades. À esquerda, a rota 1, 3, 6, 4, 5, 2, com as arestas 3-6 e 4-5 tracejadas em vermelho, cruzando-se. À direita, a rota 1, 3, 4, 6, 5, 2, com as arestas 3-4 e 6-5 em verde, sem cruzamento."}
+
+::: {#def-hb-vizinhanca}
+## Vizinhança e busca local
+A **vizinhança** $V(s)$ de uma solução $s$ é o conjunto das soluções que se obtêm de $s$ com uma
+mudança de um tipo escolhido. Uma **busca local** parte de uma solução e passa repetidamente para uma
+vizinha melhor, até que não haja nenhuma.
+:::
+
+Cuidado com a palavra: aqui, vizinhas são **soluções** inteiras, e não cidades.
+
+No **2-opt**, proposto por Croes [@croes1958], a mudança é retirar duas arestas da rota e religar os
+dois pedaços do outro modo possível. Se saem $(a, b)$ e $(c, e)$, entram $(a, c)$ e $(b, e)$. A rota
+nova é mais curta quando
+
+$$
+d_{ac} + d_{be} < d_{ab} + d_{ce}.
+$$ {#eq-hb-doisopt}
+
+No exemplo, $a = 3$, $b = 6$, $c = 4$ e $e = 5$. As arestas que saem medem $3{,}000 + 7{,}000 = 10$; as que
+entram, $3{,}162 + 4{,}472 = 7{,}634$. A rota encurta 2,366 e passa a medir 22,467. Com uma única troca,
+chegamos ao ótimo.
+
+Duas observações tornam o 2-opt barato. Para decidir, bastam quatro distâncias; não é preciso
+recalcular a rota inteira. E a troca, no vetor, é uma **inversão**: em 1, 3, **6, 4**, 5, 2, invertendo o
+trecho entre $b$ e $c$, obtemos 1, 3, **4, 6**, 5, 2.
+
+```{.c #hb-doisopt}
+/* inverte o trecho de r entre as posicoes p e q */
+void inverte(int r[], int p, int q) {
+    int aux;
+    while (p < q) {
+        aux = r[p];
+        r[p++] = r[q];
+        r[q--] = aux;
+    }
+}
+
+/* troca pares de arestas enquanto isso encurtar a rota;
+   devolve o numero de trocas */
+int doisopt(int r[]) {
+    int i, j, a, b, c, e, trocas = 0, mudou = 1;
+
+    while (mudou) {
+        mudou = 0;
+        for (i = 0; i < N - 1; i++)
+            for (j = i + 2; j < N; j++) {
+                a = r[i];
+                b = r[i + 1];
+                c = r[j];
+                e = r[(j + 1) % N];
+                if (e != a && d[a][c] + d[b][e]
+                              < d[a][b] + d[c][e] - 1e-9) {
+                    inverte(r, i + 1, j);
+                    trocas++;
+                    mudou = 1;
+                }
+            }
+    }
+    return trocas;
+}
+```
+
+A função percorre os pares de arestas e faz a troca assim que encontra uma que melhora. Enquanto houver
+mudança, recomeça a varredura. O `1e-9` evita que um erro de arredondamento pareça uma melhora e faça
+o programa trocar e destrocar para sempre. O teste `e != a` descarta o par formado pela primeira e
+pela última aresta, que são vizinhas na rota.
+
+Uma rota com $n$ cidades tem $n(n-3)/2$ pares de arestas que podem ser trocados: 9 com 6 cidades, 170
+com 20, 19.700 com 200. Cada varredura custa, então, um tempo proporcional a $n^2$.
+
+### Por que os cruzamentos somem
+
+Quando as distâncias são medidas em linha reta, uma rota sem trocas a fazer **não tem cruzamentos**.
+Suponha que as arestas $(a, b)$ e $(c, e)$ se cruzem num ponto $p$. Pela desigualdade triangular, o
+caminho direto de $a$ a $c$ é mais curto que o desvio por $p$, e o mesmo vale de $b$ a $e$:
+
+$$
+d_{ac} + d_{be} < (d_{ap} + d_{pc}) + (d_{bp} + d_{pe}) = d_{ab} + d_{ce}.
+$$
+
+Logo, a troca melhora a rota, e o 2-opt a faria. O contrário não vale: uma rota sem cruzamentos pode
+estar longe do ótimo.
+
+::: {.content-visible when-format="html"}
+No simulador, a rota é construída cidade a cidade e, depois, melhorada. As arestas que saem aparecem em
+vermelho, e as que entram, em verde. São as 20 cidades usadas no resto do capítulo; mude a cidade
+inicial e compare o resultado.
+:::
+
+::: {.simulador tipo="rota" tamanho="20" semente="42" controles="completo"}
+**Do vizinho mais próximo ao ótimo local.** A rota é montada cidade a cidade e depois
+melhorada com trocas de duas arestas, até que nenhuma troca ajude.
+:::
+
+## Ótimos locais
+
+Agora com 20 cidades sorteadas:
+
+```{.c #hb-vinte}
+#define N 20                     /* numero de cidades */
+```
+
+```{.c .executavel inclui="hb-vinte hb-base hb-vizinho hb-doisopt"}
+//... incluir aqui a base, vizinhomaisproximo e doisopt
+int main(void) {
+    int r[N], trocas;
+
+    sorteiacidades();
+    vizinhomaisproximo(0, r);
+    printf("antes:\n");
+    mostra(r);
+    trocas = doisopt(r);
+    printf("trocas: %d\n", trocas);
+    mostra(r);
+    return 0;
+}
+```
+
+::: {.content-hidden when-format="html:js"}
+A saída do programa:
+
+```text
+antes:
+ 1 16 7 9 20 11 8 3 13 6 19 10 15 12 4 2 14 5 17 18:  35.182
+trocas: 1
+ 1 16 7 9 20 11 8 3 13 6 19 10 15 12 4 2 14 17 5 18:  35.140
+```
+:::
+
+Uma única troca, e a busca para em 35,140. O ótimo dessas cidades, calculado por um método exato, é
+**34,377**. Existe uma rota melhor, mas nenhuma está a uma troca de distância.
+
+::: {#def-hb-otimo}
+## Ótimo local e ótimo global
+Num problema de minimização com função objetivo $f$, uma solução $s$ é um **ótimo local** se
+$f(s) \leq f(s')$ para toda vizinha $s' \in V(s)$. É um **ótimo global** se $f(s) \leq f(s')$ para toda
+solução $s'$ do problema.
+:::
+
+Pense num caminhante na neblina que só anda para baixo. Ele chega ao fundo de um vale e para, sem saber
+se há outro mais fundo do outro lado do morro. A imagem também mostra que o ótimo local **depende da
+vizinhança**: um caminhante de passos mais longos pularia alguns morros. Com trocas de três arestas,
+o 3-opt, há menos ótimos locais, mas cada varredura custa um tempo proporcional a $n^3$.
+
+### Começar de vários pontos
+
+Se o resultado depende da partida, uma saída é partir de muitos lugares. O programa sorteia rotas,
+aplica o 2-opt a cada uma e conta em que faixa de comprimento ele parou:
+
+```{.c #hb-acaso}
+void rotaaoacaso(int r[]) {
+    int i, j, aux;
+    for (i = 0; i < N; i++)
+        r[i] = i;
+    for (i = N - 1; i > 0; i--) {
+        j = (int) (sorteio() * (i + 1));
+        aux = r[i];
+        r[i] = r[j];
+        r[j] = aux;
+    }
+}
+```
+
+```{.c .executavel inclui="hb-vinte hb-base hb-doisopt hb-acaso" entrada="1000"}
+//... incluir aqui a base, doisopt e rotaaoacaso
+int main(void) {
+    int r[N], n, k, f, faixa[12] = {0};
+    double c, melhor = 1e30, soma = 0;
+
+    scanf("%d", &n);
+    sorteiacidades();
+    for (k = 0; k < n; k++) {
+        rotaaoacaso(r);
+        doisopt(r);
+        c = comprimento(r);
+        soma += c;
+        if (c < melhor)
+            melhor = c;
+        f = (int) (c - 34);              /* faixas de largura 1 */
+        faixa[f > 11 ? 11 : f]++;
+    }
+    printf("melhor %.3f  media %.3f\n", melhor, soma / n);
+    for (f = 0; f < 12; f++)
+        printf("%d a %d: %d\n", 34 + f, 35 + f, faixa[f]);
+    return 0;
+}
+```
+
+::: {.content-hidden when-format="html:js"}
+A saída do programa para a entrada `1000`:
+
+```text
+melhor 34.377  media 35.338
+34 a 35: 228
+35 a 36: 664
+36 a 37: 64
+37 a 38: 13
+38 a 39: 10
+39 a 40: 15
+40 a 41: 5
+41 a 42: 1
+42 a 43: 0
+43 a 44: 0
+44 a 45: 0
+45 a 46: 0
+```
+:::
+
+O ótimo aparece, 34,377, e a média é 35,338. A @fig-hb-otimos, à esquerda, detalha outros 999 reinícios:
+240 chegaram ao ótimo, e houve apenas 25 comprimentos diferentes. Os vales são poucos, e a maioria deles
+fica perto do melhor. É um traço comum no caixeiro viajante, e vai ser útil: as boas soluções
+**se parecem**, e o que há em uma ajuda a achar outra.
+
+![À esquerda, os ótimos locais de 999 reinícios em 20 cidades. À direita, o desvio em relação à melhor rota conhecida em 200 cidades, em média de 10 instâncias.](images/hb-otimos.png){#fig-hb-otimos width=100% fig-alt="À esquerda, histograma concentrado entre 34,25 e 36, com poucos casos até 42. À direita, duas curvas: a dos reinícios ao acaso cai até cerca de 4%, e a da busca local iterada cai para menos de 1%."}
+
+## O que é uma metaheurística
+
+Com 20 cidades, sortear partidas resolve. Com 200, não: depois de mil reinícios, a melhor rota ainda
+está 4% acima da melhor conhecida. O número de ótimos locais cresce depressa com $n$, e o sorteio
+**joga fora** tudo o que aprendeu a cada reinício.
+
+A alternativa é aproveitar a rota que já se tem: dar nela um empurrão, grande o bastante para sair do
+vale e pequeno o bastante para não perder o que ela tem de bom, e repetir a busca local dali.
+
+### A busca local iterada
+
+Essa é a **busca local iterada** [@lourenco2003]:
+
+```text
+s <- busca local a partir de uma solução inicial
+enquanto a condição de parada não for satisfeita faça
+    s' <- perturbe s
+    s' <- busca local a partir de s'
+    se s' é melhor que s então s <- s' fim-se
+fim-enquanto
+devolva s
+```
+
+O empurrão não pode ser uma troca do 2-opt, porque a busca local a desfaria em seguida. Usamos um
+movimento que ela não consegue desfazer com uma troca: cortar a rota em quatro trechos, $A\,B\,C\,D$, e
+trocar os dois do meio, $A\,C\,B\,D$. Só três arestas mudam, e a maior parte da rota se conserva.
+
+```{.c #hb-perturba}
+/* corta s em quatro trechos A B C D e monta em r A C B D */
+void perturba(int s[], int r[]) {
+    int p[3], i, k = 0, aux;
+
+    do {                         /* tres cortes diferentes */
+        for (i = 0; i < 3; i++)
+            p[i] = 1 + (int) (sorteio() * (N - 1));
+    } while (p[0] == p[1] || p[0] == p[2] || p[1] == p[2]);
+    if (p[0] > p[1]) { aux = p[0]; p[0] = p[1]; p[1] = aux; }
+    if (p[1] > p[2]) { aux = p[1]; p[1] = p[2]; p[2] = aux; }
+    if (p[0] > p[1]) { aux = p[0]; p[0] = p[1]; p[1] = aux; }
+
+    for (i = 0; i < p[0]; i++)
+        r[k++] = s[i];
+    for (i = p[1]; i < p[2]; i++)
+        r[k++] = s[i];
+    for (i = p[0]; i < p[1]; i++)
+        r[k++] = s[i];
+    for (i = p[2]; i < N; i++)
+        r[k++] = s[i];
+}
+```
+
+```{.c .executavel inclui="hb-vinte hb-base hb-vizinho hb-doisopt hb-perturba" entrada="200"}
+//... incluir aqui a base e as funcoes anteriores
+int main(void) {
+    int atual[N], nova[N], n, k, i;
+    double c, melhor;
+
+    scanf("%d", &n);
+    sorteiacidades();
+    vizinhomaisproximo(0, atual);
+    doisopt(atual);
+    melhor = comprimento(atual);
+    printf("  0  %.3f\n", melhor);
+    for (k = 1; k <= n; k++) {
+        perturba(atual, nova);
+        doisopt(nova);
+        c = comprimento(nova);
+        if (c < melhor - 1e-9) {         /* aceita so se melhorou */
+            melhor = c;
+            for (i = 0; i < N; i++)
+                atual[i] = nova[i];
+            printf("%3d  %.3f\n", k, melhor);
+        }
+    }
+    return 0;
+}
+```
+
+::: {.content-hidden when-format="html:js"}
+A saída do programa para a entrada `200`:
+
+```text
+  0  35.140
+  3  35.030
+ 82  34.377
+```
+:::
+
+A busca parte dos mesmos 35,140 em que o 2-opt tinha parado e chega ao ótimo na perturbação 82. Com 200
+cidades a diferença é clara (@fig-hb-otimos, à direita): com as mesmas mil buscas locais, o desvio cai a
+0,4%, dez vezes menos que com os reinícios. A @tbl-hb-comparacao resume os métodos do capítulo.
+
+| Método | 50 cidades | 200 cidades |
+|---|:-:|:-:|
+| Rota ao acaso | 353,0% | 869,8% |
+| Vizinho mais próximo | 27,5% | 24,4% |
+| 2-opt a partir de uma rota ao acaso | 7,9% | 10,6% |
+| 2-opt a partir do vizinho mais próximo | 6,2% | 7,3% |
+| 2-opt com 1.000 reinícios ao acaso | 0,2% | 4,2% |
+| Busca local iterada, 1.000 perturbações | 0,0% | 0,4% |
+
+: O desvio médio em relação à melhor rota conhecida, em 10 instâncias sorteadas de cada tamanho. Como a referência é a melhor rota vista no próprio experimento, os desvios reais podem ser um pouco maiores. {#tbl-hb-comparacao}
+
+A tabela traz mais uma lição: uma boa construção e uma busca local se completam. O 2-opt a partir do
+vizinho mais próximo termina melhor que a partir do acaso.
+
+### A ideia geral
+
+A busca local iterada não fala de cidades. Troque a representação, a busca local e a perturbação, e ela
+serve para outro problema. É o que distingue uma metaheurística.
+
+::: {#def-hb-metaheuristica}
+## Metaheurística
+Uma **metaheurística** é um esquema geral de busca, independente do problema, que conduz heurísticas
+mais simples pelo espaço de soluções e tem algum recurso para não ficar preso em ótimos locais.
+:::
+
+O nome é de Glover [@glover1986]. Como nas heurísticas, não há garantia de chegar ao ótimo. O que muda de uma
+metaheurística para outra é o recurso para escapar dos vales, como na @tbl-hb-familias.
+
+| Metaheurística | Como escapa de um ótimo local |
+|---|---|
+| Busca local iterada | perturba a solução e recomeça dali |
+| Recozimento simulado [@kirkpatrick1983] | aceita às vezes uma solução pior, cada vez menos |
+| Busca tabu [@glover1986] | vai para a melhor vizinha, mesmo pior, e proíbe a volta por algum tempo |
+| Algoritmos genéticos | combinam partes de soluções diferentes |
+| Colônia de formigas | constrói soluções novas, guiadas pela memória das anteriores |
+
+: Algumas metaheurísticas e o seu recurso para continuar a busca. {#tbl-hb-familias}
+
+A última linha é o assunto deste livro. A colônia de formigas parte da heurística **construtiva**: cada
+formiga monta uma rota como o vizinho mais próximo, mas com sorteio no lugar da escolha certa. Entre uma
+rota e outra, a colônia guarda o que as boas soluções têm em comum. De onde vem essa ideia, e como um
+bando de insetos faz algo parecido sem que nenhum deles conheça o mapa, é o assunto do @sec-formigas.
+
+## Exercícios
+
+1. Refaça a @tbl-hb-vizinho a partir da cidade 5. Que aresta da rota é a mais longa, e em que passo ela
+   foi escolhida?
+2. Na rota 1, 3, 6, 4, 5, 2, calcule o ganho da troca que retira as arestas 1–3 e 4–5. Ela
+   seria feita pelo 2-opt?
+3. Escreva todas as rotas vizinhas de 1, 2, 3, 4, 5 na vizinhança do 2-opt. Quantas são? Confira com
+   $n(n-3)/2$.
+4. Altere o programa do vizinho mais próximo para testar as 20 cidades como início e aplicar o 2-opt a
+   cada rota. Quantos inícios levam a 34,377? O melhor início antes do 2-opt é também o melhor depois?
+5. Dê um exemplo, com quatro ou cinco cidades, em que o vizinho mais próximo não acha o ótimo em
+   nenhum dos inícios, ou mostre por que os seus exemplos falham.
+6. Altere `doisopt` para escolher, em cada varredura, a **melhor** troca, em vez da primeira que melhora.
+   Compare o número de trocas, o tempo e o comprimento final em 100 rotas ao acaso.
+7. Outra vizinhança consiste em retirar uma cidade da rota e colocá-la entre duas outras. Implemente a
+   busca local com esse movimento e compare-a com o 2-opt. Depois, use as duas em sequência, até que nenhuma
+   melhore a rota.
+8. Na busca local iterada, troque a perturbação por uma rota nova ao acaso. A que método do capítulo o
+   algoritmo se reduz? E se a perturbação for uma única troca do 2-opt?
+9. Implemente o **recozimento simulado**: sorteie uma troca do 2-opt; se ela piora a rota em $\Delta$, aceite-a
+   com probabilidade $e^{-\Delta/T}$; comece com $T = 5$ e multiplique $T$ por 0,999 a cada troca sorteada. Compare
+   com a busca local iterada nas 20 cidades.
+10. A função de um problema de uma variável é $f(x) = x^4 - 4x^2 + x$. Esboce o gráfico no intervalo
+    $[-2{,}5;\ 2{,}5]$ e localize os ótimos locais. A que ponto chega uma busca que parte de $x = 2$ e anda em
+    passos de 0,1 enquanto $f$ diminui?

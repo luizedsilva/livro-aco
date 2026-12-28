@@ -1,0 +1,472 @@
+# Modelar um problema novo {#sec-modelagem}
+
+::: {.callout-note title="Objetivos do capítulo"}
+- Modelar um problema para a colônia de formigas
+- Separar, no programa, a colônia do problema
+- Escolher onde depositar o feromônio
+- Reconhecer quando usar outro método
+:::
+
+<!-- Base: tese, capítulo 7, e material novo -->
+
+Uma padaria entrega pães em quinze mercados. O furgão leva quinze caixas, e os pedidos somam 59. São necessárias, então, pelo menos quatro viagens. Que mercados vão em cada uma, e em que ordem, para rodar menos?
+
+Não é o caixeiro viajante, porque o furgão precisa voltar para carregar. Não é a rede elétrica nem o despacho. O livro não tem um capítulo sobre a padaria, e nenhum livro terá um sobre o **seu** problema. É para isso que serve este: juntar o que os outros capítulos fizeram caso a caso e transformar em um método.
+
+Terminamos com a pergunta que um bom profissional faz antes de todas as outras: preciso mesmo de formigas?
+
+## Um roteiro de modelagem
+
+Reveja os três problemas do livro na @tbl-mo-modelos. A colônia é a mesma. O que muda são as respostas a seis perguntas.
+
+| Pergunta | Caixeiro viajante | Rede elétrica | Despacho |
+|:------------------|:--------------|:---------------|:----------------|
+| Do que é feita uma solução? | arestas | chaves operadas | potências |
+| O que cabe a cada passo? | cidades não visitadas | chaves da fronteira ou do trecho | valores entre os limites |
+| Onde fica a memória? | nas arestas | nas chaves | no arquivo de soluções |
+| O que orienta o início? | a distância | o trecho sobrecarregado | nada |
+| Como fica viável? | por construção | por construção, com nota para a falha | por reparo |
+| Quanto custa? | o comprimento | as operações | \$/h |
+
+: As respostas que os capítulos anteriores deram. {#tbl-mo-modelos}
+
+Para um problema novo, responda nesta ordem:
+
+1. **Componentes.** Que pedaços, colocados um a um, formam uma solução? Se você não consegue descrever a construção passo a passo, a colônia não é o método natural.
+2. **Opções.** Dada uma solução incompleta, o que se pode acrescentar? É aqui que entram as restrições. Quanto mais delas a construção garantir, menos trabalho sobra para penalidades (@sec-despacho).
+3. **Feromônio.** Que decisão vale a pena lembrar? É a pergunta mais difícil, e voltaremos a ela com números.
+4. **Heurística.** O que um principiante sensato escolheria? Use essa medida como $\eta$. Se ela vier com uma tabela de valores, confira a escala: $\eta^\beta$ não pode esmagar o feromônio.
+5. **Custo.** Um número só, menor para as soluções melhores, que também ordene as soluções ruins entre si (@sec-restabelecimento).
+6. **Referência.** Com que o resultado será comparado? Uma regra gulosa, um limite inferior, o ótimo de casos pequenos. Sem isso, não há como saber se a colônia funciona.
+
+A sexta pergunta não é do algoritmo, e por isso costuma ser esquecida. É a que mais nos ensinou nos dois capítulos anteriores.
+
+### Uma colônia que não sabe o que procura
+
+Se só o modelo muda, o programa pode dizer isso. Separamos a colônia em um bloco que não menciona cidades, chaves nem itens. Ele pede ao modelo quatro funções: começar uma solução, listar as opções, aplicar a escolhida e calcular o custo.
+
+```{.c #mo-colonia}
+#include <stdio.h>
+#include <math.h>
+
+#define MAXC 400                 /* maior numero de componentes */
+#define MAXP 100                 /* mais passos em uma solucao */
+
+/* O modelo: quatro funcoes, uma para cada problema */
+void comeca(void);                       /* solucao vazia */
+int opcoes(int c[], double eta[]);       /* o que cabe; 0: fim */
+void aplica(int c);                      /* poe c na solucao */
+double custo(void);                      /* quanto menor, melhor */
+
+/* A colonia: nada aqui depende do problema */
+double tau[MAXC], melhor;
+int sol[MAXP], nsol, melhorsol[MAXP], nmelhor;
+int componentes, formigas = 10;
+double rho = 0.05;
+unsigned int semente = 42;
+
+double sorteio(void) {
+    semente = (semente * 1103515245u + 12345u) & 0x7fffffffu;
+    return semente / 2147483648.0;
+}
+
+double constroi(void) {
+    int c[MAXP], n, i;
+    double eta[MAXP], soma, r;
+
+    comeca();
+    nsol = 0;
+    while ((n = opcoes(c, eta)) > 0) {
+        soma = 0;
+        for (i = 0; i < n; i++)
+            soma += tau[c[i]] * eta[i];
+        r = sorteio() * soma;
+        for (i = 0; i < n - 1; i++) {
+            r -= tau[c[i]] * eta[i];
+            if (r < 0)
+                break;
+        }
+        aplica(c[i]);
+        sol[nsol++] = c[i];
+    }
+    return custo();
+}
+
+void colonia(int iteracoes) {
+    int t, a, i;
+    double f;
+
+    melhor = 1e30;
+    for (i = 0; i < componentes; i++)
+        tau[i] = 1;
+    for (t = 0; t < iteracoes; t++) {
+        for (a = 0; a < formigas; a++) {
+            f = constroi();
+            if (f < melhor) {
+                melhor = f;
+                nmelhor = nsol;
+                for (i = 0; i < nsol; i++)
+                    melhorsol[i] = sol[i];
+            }
+        }
+        for (i = 0; i < componentes; i++)
+            tau[i] *= 1 - rho;
+        for (i = 0; i < nmelhor; i++)
+            tau[melhorsol[i]] += rho;
+        for (i = 0; i < componentes; i++)
+            if (tau[i] < 0.01)
+                tau[i] = 0.01;
+    }
+}
+```
+
+Cada componente tem um número, e `tau` guarda um valor por componente. A função `opcoes` devolve também o vetor `eta`, já elevado a $\beta$. A regra é a de @eq-as-escolha com $\alpha = 1$, e o depósito é o do @sec-restabelecimento: só a melhor solução deposita, e o feromônio fica entre 0,01 e 1, qualquer que seja a unidade do custo.
+
+Falta escrever as quatro funções para cada problema.
+
+## Mochila e roteamento
+
+### A mochila
+
+São vinte itens, cada um com um peso e um valor. A mochila suporta metade do peso total. Quais levar, para somar o maior valor?
+
+As respostas ao roteiro são quase imediatas. Os componentes são os itens. As opções são os que ainda cabem. A heurística é o valor por quilo, ao quadrado. O custo, que deve ser minimizado, é o valor que **ficou de fora**:
+
+```{.c #mo-mochila}
+#define NI 20                    /* numero de itens */
+int peso[NI], valor[NI], capacidade, total;
+int dentro[NI], livre, fora;     /* a mochila da formiga */
+
+void comeca(void) {
+    int i;
+    for (i = 0; i < NI; i++)
+        dentro[i] = 0;
+    livre = capacidade;
+    fora = total;
+}
+
+int opcoes(int c[], double eta[]) {
+    int i, n = 0;
+    double r;
+    for (i = 0; i < NI; i++)
+        if (!dentro[i] && peso[i] <= livre) {
+            r = (double) valor[i] / peso[i];
+            c[n] = i;
+            eta[n++] = r * r;
+        }
+    return n;
+}
+
+void aplica(int i) {
+    dentro[i] = 1;
+    livre -= peso[i];
+    fora -= valor[i];
+}
+
+double custo(void) {             /* o valor que ficou de fora */
+    return fora;
+}
+```
+
+E a referência? Há duas. A regra gulosa pega sempre o item de maior valor por quilo. A programação dinâmica dá o **ótimo**: para cada capacidade $w$, de 0 até a da mochila, guarda o melhor valor possível e acrescenta um item de cada vez. O programa sorteia cem mochilas e compara:
+
+```{.c .executavel inclui="mo-colonia mo-mochila"}
+//... incluir aqui a colonia e o modelo da mochila
+#define MAXCAP 600
+
+int exata(void) {                /* programacao dinamica */
+    int m[MAXCAP + 1], i, w;
+    for (w = 0; w <= capacidade; w++)
+        m[w] = 0;
+    for (i = 0; i < NI; i++)
+        for (w = capacidade; w >= peso[i]; w--)
+            if (m[w - peso[i]] + valor[i] > m[w])
+                m[w] = m[w - peso[i]] + valor[i];
+    return m[capacidade];
+}
+
+int gulosa(void) {               /* maior valor por peso primeiro */
+    int c[MAXP], n, i, b;
+    double eta[MAXP];
+    comeca();
+    while ((n = opcoes(c, eta)) > 0) {
+        b = 0;
+        for (i = 1; i < n; i++)
+            if (eta[i] > eta[b])
+                b = i;
+        aplica(c[b]);
+    }
+    return total - fora;
+}
+
+int main(void) {
+    int r, i, e, g, f, cg = 0, cf = 0;
+    double pg = 0, pf = 0;
+
+    componentes = NI;
+    for (r = 0; r < 100; r++) {
+        capacidade = total = 0;
+        for (i = 0; i < NI; i++) {
+            peso[i] = 10 + (int) (sorteio() * 40);
+            valor[i] = peso[i] + (int) (sorteio() * 20);
+            capacidade += peso[i];
+            total += valor[i];
+        }
+        capacidade /= 2;
+        e = exata();
+        g = gulosa();
+        colonia(50);
+        f = total - (int) melhor;
+        cg += g == e;
+        cf += f == e;
+        pg += 100.0 * (e - g) / e;
+        pf += 100.0 * (e - f) / e;
+    }
+    printf("gulosa:  %3d otimos em 100, perda media %.2f%%\n", cg,
+           pg / 100);
+    printf("colonia: %3d otimos em 100, perda media %.2f%%\n", cf,
+           pf / 100);
+    return 0;
+}
+```
+
+::: {.content-hidden when-format="html:js"}
+A saída do programa:
+
+```text
+gulosa:   22 otimos em 100, perda media 1.55%
+colonia:  83 otimos em 100, perda media 0.08%
+```
+:::
+
+A colônia acerta muito mais que a gulosa. Mas repare em quem deu a resposta certa: a programação dinâmica, em duas linhas dentro de dois laços. A mochila com pesos inteiros e capacidade moderada **não precisa** de formigas. Ela está aqui porque é o modelo mais simples, e porque o ótimo conhecido permite a próxima experiência.
+
+### Onde pôr o feromônio
+
+No caixeiro viajante, o feromônio fica nos pares de cidades. Que tal copiar a ideia, e depositar no par (item anterior, item)? O programa muda pouco. Comparamos com 50 iterações de 10 formigas:
+
+| Feromônio | Perda, 20 itens | Ótimos | Perda, 50 itens | Ótimos |
+|:---------------------------|:-------:|:-----:|:-------:|:-----:|
+| nenhum, só a heurística | 0,61% | 67 | 3,02% | 0 |
+| no par (anterior, item) | 0,36% | 106 | 2,91% | 0 |
+| no item | 0,10% | 167 | 0,99% | 0 |
+| *regra gulosa* | 1,50% | 53 | 0,45% | 34 |
+
+: Perda média em relação ao ótimo e número de ótimos, em 200 mochilas de cada tamanho. {#tbl-mo-feromonio}
+
+Com 50 itens, o feromônio no par quase não serve para nada. O motivo está no problema: na mochila, a **ordem não importa**. Levar a lanterna e depois a corda é o mesmo que levar a corda e depois a lanterna. Ao depositar no par, a colônia espalha a mesma lição por centenas ou milhares de trilhas, e cada uma aprende pouco.
+
+A regra prática é esta: deposite na decisão que faz diferença no custo.
+
+- Se importa **o que** entra (mochila, chaves), o feromônio fica no componente.
+- Se importa **o que vem depois do quê** (rotas), fica no par.
+- Se importa **em que lugar** cada um fica (alocar tarefas a máquinas, aulas a horários), fica no par (tarefa, máquina).
+
+Leia agora a última linha da tabela. Com 50 itens, a regra gulosa, que não aprende e faz uma só construção, **vence** a colônia, que fez 500. Sem essa comparação, teríamos festejado uma perda de 1%.
+
+A comparação também aponta o defeito. Se a gulosa vai tão bem, a razão entre valor e peso é uma informação ótima, e a nossa colônia a usa pouco. Entre um item de razão 1,5 e outro de razão 1,2, o quadrado dá pesos 2,25 e 1,44, quase um sorteio. Com a razão elevada a 16, os pesos passam a 657 e 18. No programa anterior, com `NI` igual a 50 e esse expoente, a colônia encontra **87 ótimos em cem**, contra 21 da gulosa. O modelo estava certo; a calibração, não.
+
+### As entregas
+
+Voltemos à padaria. É o problema de **roteamento de veículos**, proposto por Dantzig e Ramser para caminhões de gasolina [@dantzig1959] e tratado com formigas desde os anos 1990 [@bullnheimer1999vrp].
+
+Os componentes são as ligações, como no caixeiro viajante. Muda a lista de opções: só entram clientes cujo pedido ainda cabe, e o depósito é sempre uma opção. Voltar a ele esvazia o contador de carga:
+
+```{.c #mo-veiculos}
+#define NV 16                    /* deposito (0) e 15 clientes */
+#define CARGA 15                 /* o que cabe em um veiculo */
+double px[NV] = {50, 12, 25, 40, 71, 88, 93, 80, 62, 45,
+                 30,  8, 18, 55, 70, 36};
+double py[NV] = {50, 82, 60, 90, 85, 70, 45, 20, 10, 28,
+                 12, 25, 40, 72, 55, 45};
+int pede[NV] = {0, 4, 3, 5, 6, 2, 5, 4, 3, 6, 5, 4, 2, 3, 5, 2};
+
+int visitado[NV], onde, cabe, faltam;
+double percurso;
+
+double dist(int i, int j) {
+    double a = px[i] - px[j], b = py[i] - py[j];
+    return sqrt(a * a + b * b);
+}
+
+void comeca(void) {
+    int i;
+    for (i = 0; i < NV; i++)
+        visitado[i] = 0;
+    onde = 0;
+    cabe = CARGA;
+    faltam = NV - 1;
+    percurso = 0;
+}
+
+int opcoes(int c[], double eta[]) {
+    int j, n = 0;
+    double d;
+    for (j = 1; j < NV; j++)     /* clientes que ainda cabem */
+        if (!visitado[j] && pede[j] <= cabe) {
+            d = dist(onde, j);
+            c[n] = onde * NV + j;
+            eta[n++] = 1 / (d * d);
+        }
+    if (onde != 0) {             /* ou voltar ao deposito */
+        d = dist(onde, 0);
+        c[n] = onde * NV;
+        eta[n++] = 1 / (d * d);
+    }
+    return n;
+}
+
+void aplica(int c) {
+    int j = c % NV;
+    percurso += dist(onde, j);
+    cabe -= pede[j];
+    if (j == 0)
+        cabe = CARGA;
+    else {
+        visitado[j] = 1;
+        faltam--;
+    }
+    onde = j;
+}
+
+double custo(void) {
+    return percurso;
+}
+```
+
+Uma solução é uma só sequência, que passa várias vezes pelo zero. A construção garante a capacidade, e nenhuma penalidade é necessária.
+
+```{.c .executavel inclui="mo-colonia mo-veiculos"}
+//... incluir aqui a colonia e o modelo dos veiculos
+int main(void) {
+    int i, j, carga = 0;
+
+    componentes = NV * NV;
+    formigas = 15;
+    colonia(300);
+    printf("percurso total: %.2f\n0", melhor);
+    for (i = 0; i < nmelhor; i++) {
+        j = melhorsol[i] % NV;
+        carga += pede[j];
+        printf(" %d", j);
+        if (j == 0) {
+            printf("   carga %d de %d\n", carga, CARGA);
+            carga = 0;
+            if (i < nmelhor - 1)
+                printf("0");
+        }
+    }
+    return 0;
+}
+```
+
+::: {.content-hidden when-format="html:js"}
+A saída do programa:
+
+```text
+percurso total: 539.58
+0 15 10 11 12 0   carga 13 de 15
+0 8 7 6 0   carga 12 de 15
+0 13 3 1 2 0   carga 15 de 15
+0 9 0   carga 6 de 15
+0 4 5 14 0   carga 13 de 15
+```
+:::
+
+::: {.simulador tipo="veiculos" iteracoes="300"}
+**Entregue os pães.** Clique nos clientes para montar as viagens, ou solte a colônia e veja o feromônio se formar nas ligações.
+:::
+
+São 539,58. É bom? A regra do cliente mais próximo dá 689,58. O ótimo é **531,50**, calculado por programação dinâmica sobre todos os subconjuntos de clientes, o que ainda é possível com quinze. A @fig-mo-veiculos mostra os três.
+
+![Três soluções para as quinze entregas. O quadrado é o depósito.](images/mo-veiculos.png){#fig-mo-veiculos width=100% fig-alt="Três mapas com as rotas em cores. No do cliente mais próximo, as rotas se cruzam. No da colônia, há cinco pétalas quase sem cruzamentos, e o cliente 9 é atendido sozinho. No ótimo, também com cinco pétalas, o cliente atendido sozinho é o 14, vizinho do depósito."}
+
+A execução do programa parou 1,5% acima do ótimo. Em cem execuções, com outras sementes, 35 chegam a ele. As duas soluções têm cinco viagens. A diferença está em quem viaja sozinho: um cliente a 23 do depósito, na colônia, ou a 21, no ótimo. Para passar de uma solução à outra, várias viagens mudam ao mesmo tempo, e isso é difícil para qualquer busca.
+
+### Três decisões, medidas
+
+Repetimos a comparação em sessenta mapas sorteados, todos com ótimo conhecido:
+
+| Versão | Acima do ótimo | Ótimos em 60 |
+|:----------------------------------------|:-------:|:-----:|
+| cliente mais próximo | 24,2% | 0 |
+| sorteio só com a heurística | 2,5% | 3 |
+| colônia, volta só quando nada cabe | 1,8% | 15 |
+| colônia, volta quando quiser | 1,0% | 24 |
+| sorteio só com a heurística, com 2-opt | 0,7% | 33 |
+| colônia, volta quando quiser, com 2-opt | 0,4% | 40 |
+
+: Roteamento com 15 clientes. As versões com sorteio usam 300 iterações de 15 formigas. {#tbl-mo-veiculos}
+
+- **As opções importam.** Obrigar o furgão a seguir enquanto algo couber parece econômico, mas exclui boas soluções. Uma linha a mais em `opcoes` corta o erro quase pela metade.
+- **A busca local importa mais ainda.** O 2-opt do @sec-heuristicas, aplicado a cada viagem, melhora qualquer versão. Sem feromônio e com 2-opt, o sorteio passa à frente da colônia sem 2-opt.
+- **O feromônio continua ajudando** depois disso, mas o ganho é menor. É o que o @sec-variantes já tinha mostrado no caixeiro viajante.
+
+Se você só puder acrescentar uma coisa à sua colônia, acrescente uma busca local.
+
+## Quando não usar formigas
+
+O livro inteiro é sobre a colônia, e algumas vezes ela perdeu. Vale reunir os casos:
+
+| Problema | O que venceu | Por quê |
+|:-----------------|:------------------------|:--------------------------|
+| Mochila, 20 itens | programação dinâmica | a capacidade é um inteiro pequeno |
+| Rede de 201 barras | busca exaustiva podada | duas regras cortam quase tudo |
+| Despacho sem válvula | custo incremental | a função tem um só vale |
+| Despacho, 13 geradores | enumeração das válvulas | o ótimo tem uma forma conhecida |
+
+: Problemas deste livro em que outro método foi melhor. {#tbl-mo-perdeu}
+
+Em nenhum deles o defeito era da formiga. O problema tinha uma **estrutura** que o outro método usava, e a colônia, não. Daí a lista de perguntas, das mais baratas para as mais caras:
+
+1. **O problema tem nome?** Caminho mínimo, árvore geradora, emparelhamento e fluxo têm algoritmos exatos e rápidos. Usar uma metaheurística neles é desperdício.
+2. **É pequeno?** Calcule o número de soluções **depois** de aplicar as restrições. Às vezes, ele cabe em um segundo.
+3. **É convexo, linear ou derivável?** Há métodos clássicos com garantia. Muitos problemas combinatórios também cabem em um resolvedor de programação inteira, que informa a distância ao ótimo.
+4. **Uma busca local com reinícios resolve?** Ela tem menos parâmetros e é mais fácil de programar. É a concorrente mínima de qualquer metaheurística.
+5. **Avaliar uma solução é muito caro?** Se cada avaliação é uma simulação de uma hora, as milhares que a colônia pede não cabem no prazo.
+
+A colônia é uma boa candidata quando sobram as situações em que ela é forte:
+
+- a solução se **constrói** passo a passo, e as restrições são fáceis de verificar durante a construção, mas difíceis de consertar depois;
+- existe uma **heurística** razoável para cada passo;
+- o problema é grande demais para um método exato, e uma boa solução basta;
+- as regras mudam com frequência, e é mais fácil alterar `opcoes` do que reescrever um método especializado.
+
+Não existe o melhor algoritmo para todos os problemas. Há um resultado formal sobre isso: na média de **todas** as funções possíveis, dois algoritmos de busca quaisquer se equivalem [@wolpert1997]. Um método só ganha quando combina com a estrutura do problema. Conhecer o problema, portanto, vale mais que conhecer o método.
+
+## Questões em aberto
+
+A tese que deu origem a este livro termina com sugestões de trabalhos futuros. Escrever o livro respondeu a parte delas, abriu outras e deixou algumas como estavam.
+
+**Quando a decisão paraconsistente ajuda?** Ela acelera a convergência. Com pouco tempo e parâmetros mal ajustados, isso melhora o resultado (@sec-formiga-paraconsistente). Contra um concorrente bem ajustado, não vimos diferença clara, e nas chaves da rede elétrica, nenhuma. No contínuo, ajudou, mas um $q$ menor ajudou mais (@sec-despacho). Falta uma teoria que diga **antes** do teste em que caso estamos.
+
+**E com busca local?** A tese não a usou, nem os nossos testes do híbrido. As tabelas deste capítulo mostram que ela muda a ordem dos métodos. É a experiência mais urgente.
+
+**Para que servem os outros estados?** A crença fixa em 1 deixa dez dos doze estados do quadrado sem uso. Uma formiga que recebesse evidências de duas fontes, o feromônio e a heurística, poderia de fato encontrar uma **contradição**, e reagir a ela de outro modo que não o sorteio.
+
+**Quem ajusta os parâmetros?** O híbrido tem um parâmetro a mais, $\delta$. Ferramentas de configuração automática, como o irace [@lopezibanez2016], fazem esse trabalho com método. Comparar dois algoritmos ajustados pelo mesmo procedimento e com o mesmo orçamento é hoje o mínimo que se espera.
+
+**A colônia pode aprender entre um problema e outro?** A nossa esquece tudo quando a execução termina. Trabalhos recentes treinam uma rede neural em muitas instâncias para que ela produza a heurística $\eta$, e deixam às formigas a busca em cada caso [@ye2023].
+
+**O que está provado?** Sob certas condições, como um limite inferior para o feromônio, a probabilidade de a colônia encontrar o ótimo tende a 1 quando o tempo tende a infinito [@stutzle2002]. Isso tranquiliza, mas uma busca puramente aleatória tem a mesma garantia. O que ainda não sabemos dizer bem é **quanto tempo** ela leva em um problema dado.
+
+### Para levar
+
+Uma formiga sozinha quase não decide nada. O que a colônia sabe está escrito no chão, foi escrito por muitas e se apaga se ninguém o confirma. É uma boa imagem para o trabalho científico, e foi assim que tratamos os resultados deste livro: refizemos as contas, seguimos as trilhas que se confirmaram e deixamos evaporar as outras.
+
+Escolha um problema seu. Responda às seis perguntas. Escreva as quatro funções. E, antes de acreditar no resultado, procure com que compará-lo.
+
+## Exercícios
+
+1. Responda às seis perguntas do roteiro para um destes problemas: montar a grade de provas de um curso, colorir um mapa com o menor número de cores, cortar barras de aço com o mínimo de sobra.
+2. A mochila agora tem limite de peso **e** de volume. O que muda em cada uma das quatro funções? E na programação dinâmica?
+3. No programa da mochila, faça `opcoes` devolver `eta[i] = 1` para todos. Quantos ótimos a colônia ainda encontra? O que isso diz sobre a heurística?
+4. Aumente `NI` para 50 e `MAXCAP` para 1200. Repita o teste do texto com a razão entre valor e peso elevada a 2, 4, 8, 16 e 64. A que algoritmo a colônia tende quando o expoente cresce sem limite?
+5. Comece a colônia da mochila com a solução gulosa em `melhorsol`. Ela pode terminar pior que a gulosa? E melhora?
+6. Monte no simulador a melhor solução que conseguir para as entregas. A que distância você ficou do ótimo? Que estratégia usou, e como a escreveria em $\eta$?
+7. No programa das entregas, o percurso não depende do sentido de cada viagem, mas o feromônio depende. Faça a colônia depositar nos dois sentidos e compare em vinte sementes.
+8. Acrescente o 2-opt a cada viagem no programa das entregas. Em cem sementes, quantas execuções chegam a 531,50?
+9. Cada cliente só recebe em um horário. Que função do modelo muda? O que fazer quando nenhum cliente cabe mais no horário, mas ainda faltam entregas?
+10. Escreva o modelo do caixeiro viajante para a colônia genérica e compare com o Ant System do @sec-ant-system nas mesmas 20 cidades.
+11. Troque a escolha por roleta da função `constroi` pela decisão paraconsistente do @sec-formiga-paraconsistente. Ela melhora a mochila? E as entregas? Planeje o teste antes de fazê-lo.
+12. **Projeto.** Escolha um problema da sua área. Entregue o modelo, uma referência de comparação, a colônia, um experimento com pelo menos trinta instâncias e uma página de conclusões que diga também em que casos **não** usar o seu programa.

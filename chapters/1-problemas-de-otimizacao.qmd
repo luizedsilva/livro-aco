@@ -1,0 +1,514 @@
+# Problemas de otimização {#sec-otimizacao}
+
+::: {.callout-note title="Objetivos do capítulo"}
+- Formular um problema de otimização: espaço de busca, restrições e função objetivo
+- Distinguir domínio discreto de domínio contínuo
+- Resolver por força bruta um caixeiro viajante pequeno
+- Explicar por que a força bruta não basta, e o que se sabe sobre problemas difíceis
+:::
+
+<!-- Base: tese, seções 2.1, 5.1 e 6.1 -->
+
+Uma entregadora sai do depósito com cinco encomendas e, no fim, precisa voltar a ele. Em que ordem deve
+fazer as entregas para andar o menos possível? Com cinco endereços, ela olha o mapa e responde. Com
+vinte, olhar o mapa já não basta, e um computador que testasse todas as ordens levaria anos. Com setenta, o
+número de ordens passa do número estimado de átomos do universo observável, cerca de $10^{80}$.
+
+A pergunta é a mesma nos três casos; o que muda é o tamanho. Este capítulo mostra como escrever um problema assim
+de forma precisa, como resolvê-lo quando é pequeno e por que o método que funciona no pequeno falha no grande.
+Os capítulos seguintes cuidam do que fazer nesse caso.
+
+## Um roteiro para seis cidades
+
+Chamemos de cidades o depósito e os endereços. A @tbl-ot-cidades dá as coordenadas, em quilômetros, e o
+depósito é a cidade 1. Essas seis cidades voltarão em muitos capítulos.
+
+| Cidade | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| $x$ | 2 | 0 | 4 | 5 | 5 | 7 |
+| $y$ | 2 | 5 | 3 | 0 | 7 | 3 |
+
+: As seis cidades. {#tbl-ot-cidades}
+
+A distância entre duas cidades é medida em linha reta. Entre a 1 e a 2, por exemplo, ela é
+$\sqrt{(2-0)^2 + (2-5)^2} = \sqrt{13} = 3{,}606$. O comprimento de um roteiro é a soma das distâncias, incluída a
+volta. Para o roteiro 1, 2, 3, 4, 5, 6:
+
+$$
+3{,}606 + 4{,}472 + 3{,}162 + 7{,}000 + 4{,}472 + 5{,}099 = 27{,}811 \text{ km}.
+$$
+
+O roteiro 1, 3, 4, 6, 5, 2 mede 22,467 km, quase 20% menos, e o combustível gasto cai na mesma proporção
+(@fig-ot-seis).
+
+![As seis cidades, com o melhor e o pior dos roteiros possíveis.](images/ot-seis.png){#fig-ot-seis width=100% fig-alt="Três mapas com seis cidades. No primeiro, só as cidades. No segundo, em verde, o melhor roteiro, sem cruzamentos. No terceiro, em vermelho, o pior roteiro, com vários cruzamentos."}
+
+No programa, um roteiro é um vetor com a ordem das cidades, numeradas a partir de 0; na tela, a numeração
+começa em 1. O operador `%` faz a última cidade ligar-se à primeira.
+
+```{.c #ot-base}
+#include <stdio.h>
+#include <math.h>
+
+#define N 6
+
+double x[N] = {2, 0, 4, 5, 5, 7};
+double y[N] = {2, 5, 3, 0, 7, 3};
+
+double distancia(int i, int j) {
+    double dx = x[i] - x[j], dy = y[i] - y[j];
+    return sqrt(dx * dx + dy * dy);
+}
+
+double comprimento(int r[]) {
+    int i;
+    double c = 0;
+    for (i = 0; i < N; i++)
+        c += distancia(r[i], r[(i + 1) % N]);
+    return c;
+}
+
+void mostra(int r[]) {
+    int i;
+    for (i = 0; i < N; i++)
+        printf("%d ", r[i] + 1);
+    printf("%d", r[0] + 1);
+}
+```
+
+A função `viavel` verifica se o vetor é mesmo um roteiro, isto é, se passa uma vez por cada cidade:
+
+```{.c .executavel inclui="ot-base" entrada="1 2 3 4 5 6\n1 3 4 6 5 2\n1 2 3 4 5 5\n0"}
+//... incluir aqui distancia, comprimento e mostra
+/* 1 se r passa uma vez por cada cidade */
+int viavel(int r[]) {
+    int i, vezes[N] = {0};
+    for (i = 0; i < N; i++) {
+        if (r[i] < 0 || r[i] >= N)
+            return 0;
+        vezes[r[i]]++;
+    }
+    for (i = 0; i < N; i++)
+        if (vezes[i] != 1)
+            return 0;
+    return 1;
+}
+
+int main(void) {
+    int r[N], i, c;
+
+    while (scanf("%d", &c) == 1 && c != 0) {   /* 0 encerra */
+        r[0] = c - 1;
+        for (i = 1; i < N; i++) {
+            scanf("%d", &c);
+            r[i] = c - 1;
+        }
+        mostra(r);
+        if (viavel(r))
+            printf(": %.3f\n", comprimento(r));
+        else
+            printf(": nao e solucao\n");
+    }
+    return 0;
+}
+```
+
+::: {.content-hidden when-format="html:js"}
+A saída do programa para a entrada `1 2 3 4 5 6 1 3 4 6 5 2 1 2 3 4 5 5 0`:
+
+```text
+1 2 3 4 5 6 1: 27.811
+1 3 4 6 5 2 1: 22.467
+1 2 3 4 5 5 1: nao e solucao
+```
+:::
+
+O terceiro vetor passa duas vezes pela cidade 5 e esquece a 6. Não interessa quanto mede: não resolve o problema da
+entregadora. Troque a entrada e tente achar, à mão, um roteiro com menos de 22,467.
+
+## Espaço de busca, restrições e função objetivo
+
+O exemplo já tem as três partes de todo problema de otimização: as respostas que se podem tentar, a condição que uma
+resposta deve cumprir e a medida que diz se ela é boa.
+
+::: {#def-ot-problema}
+## Problema de otimização
+Um **problema de otimização** é formado por
+
+- um **espaço de busca** $S$, o conjunto das atribuições de valores às variáveis $x_1, \ldots, x_n$;
+- um conjunto $\Omega$ de **restrições** sobre as variáveis;
+- uma **função objetivo** $f : S \to \mathbb{R}$, que se quer minimizar ou maximizar.
+
+Um elemento de $S$ que satisfaz $\Omega$ é uma **solução viável**. Uma solução viável $s^*$ é **ótima**, num problema de
+minimização, se $f(s^*) \leq f(s)$ para toda solução viável $s$.
+:::
+
+Três observações evitam confusões comuns:
+
+- pode haver mais de uma solução ótima, mas o **valor** ótimo é um só;
+- maximizar $f$ é o mesmo que minimizar $-f$. Por isso, o livro trata quase sempre de minimização;
+- uma restrição pode ser verificada depois, como em `viavel`, ou respeitada desde o início, se só se construírem soluções
+  viáveis. As formigas do @sec-ant-system usam o segundo modo.
+
+### Discreto ou contínuo
+
+No roteiro, cada variável é uma cidade, escolhida de uma lista. Considere agora outro problema. Dois geradores precisam
+produzir juntos 300 MW. O custo por hora de cada um depende da potência $P$, em MW:
+
+$$
+F_1(P_1) = 0{,}02 P_1^2 + 10 P_1
+\qquad
+F_2(P_2) = 0{,}04 P_2^2 + 8 P_2 .
+$$
+
+As variáveis são $P_1$ e $P_2$; a função objetivo é $F_1(P_1) + F_2(P_2)$; e as restrições são $P_1 + P_2 = 300$ e
+$50 \leq P_1, P_2 \leq 250$. Os números são inventados, mas o problema é real: é o **despacho econômico**, do
+@sec-despacho. Aqui $P_1$ pode valer 183 ou 183,3 ou 183,33, e não há lista que contenha todos os valores.
+
+::: {#def-ot-dominio}
+## Domínio discreto e domínio contínuo
+Um problema tem **domínio discreto** quando cada variável assume valores de um conjunto finito ou enumerável, e
+**domínio contínuo** quando as variáveis assumem valores em intervalos de números reais. Quando o domínio é discreto e o
+que se procura é uma ordem, um subconjunto ou uma combinação de elementos de um conjunto finito, o problema é de
+**otimização combinatória**.
+:::
+
+Em nenhum dos dois casos o tipo decide se o problema é fácil. O dos geradores tem infinitas soluções e se resolve com uma
+derivada. Substituindo $P_2 = 300 - P_1$ e igualando a derivada do custo a zero,
+
+$$
+0{,}04 P_1 + 10 - 0{,}08\,(300 - P_1) - 8 = 0
+\quad\Longrightarrow\quad
+P_1 = \frac{22}{0{,}12} = 183{,}3 \text{ MW},
+$$
+
+com custo de R\$ 3.983,33 por hora. O domínio contínuo tem algo que o discreto não tem: valores próximos de $P_1$ dão custos
+próximos, e a inclinação da curva diz para que lado ir (@fig-ot-continuo). Entre dois roteiros não há meio do caminho.
+
+![O custo total dos dois geradores. Os pontos são uma grade de seis valores; o ótimo fica entre dois deles.](images/ot-continuo.png){#fig-ot-continuo width=90% fig-alt="Curva em forma de U do custo em função da potência do gerador 1, com seis pontos igualmente espaçados e o mínimo marcado em 183 megawatts, entre os pontos 170 e 210."}
+
+Uma derivada resolve porque a curva tem um só vale. No @sec-continuo e no @sec-despacho aparecem funções
+com muitos, em que ela aponta para o vale mais próximo, e não para o melhor.
+
+## O caixeiro viajante
+
+O problema da entregadora é o mais estudado da otimização combinatória.
+
+::: {#def-ot-caixeiro}
+## Problema do caixeiro viajante
+Dadas $n$ cidades e a distância $d_{ij}$ entre cada par, o **problema do caixeiro viajante** é encontrar uma ordem
+$\pi$ das cidades que minimize
+
+$$
+f(\pi) = \sum_{k=1}^{n-1} d_{\pi(k)\,\pi(k+1)} + d_{\pi(n)\,\pi(1)} .
+$$ {#eq-ot-caixeiro}
+:::
+
+Em termos de grafos, as cidades são os vértices, cada par é ligado por uma aresta de peso $d_{ij}$, e a solução é um **ciclo
+hamiltoniano** de peso mínimo: um percurso fechado que passa exatamente uma vez por cada vértice. Neste livro,
+a distância de ida é igual à de volta, $d_{ij} = d_{ji}$; é o caso **simétrico**. Numa cidade com ruas de mão única, não é assim.
+
+O interesse vai além de entregas. Uma máquina que fura placas de circuito percorre milhares de pontos e
+gasta boa parte do tempo entre um furo e outro. A ordem dos furos é um caixeiro viajante, e uma ordem melhor produz mais placas
+por hora. Também é por ele que se testam métodos novos: é fácil de enunciar, difícil de resolver e tem coleções públicas de instâncias,
+como a TSPLIB [@reinelt1991], em que qualquer pessoa pode comparar resultados.
+
+Convém separar duas palavras. O **problema** é a pergunta geral; uma **instância** é um caso com os dados preenchidos, como as nossas seis
+cidades.
+
+## Força bruta e explosão combinatória
+
+O método mais direto é testar todos os roteiros e ficar com o melhor: a **força bruta**. Quantos são?
+
+Um ciclo não tem começo, e podemos fixar a cidade 1 na primeira posição. Restam $n - 1$ cidades, que podem ser postas em
+$(n-1)!$ ordens. Mas 1, 3, 4, 6, 5, 2 e 1, 2, 5, 6, 4, 3 são o mesmo ciclo, percorrido nos dois sentidos. Cada ciclo foi contado
+duas vezes, e o número de roteiros distintos, para $n \geq 3$, é
+
+$$
+\frac{(n-1)!}{2}.
+$$ {#eq-ot-roteiros}
+
+Para seis cidades, são $5!/2 = 60$. A função `permuta` gera todos por recursão: põe em cada posição, uma por vez, as cidades que ainda
+não foram usadas. Para não avaliar o mesmo ciclo duas vezes, só aceita as ordens em que a segunda cidade tem número menor que o da última.
+
+```{.c #ot-permuta}
+int melhor[N], pior[N];
+double cmelhor = 1e30, cpior = 0, soma = 0;
+long testadas = 0;
+
+void avalia(int r[]) {
+    int i;
+    double c = comprimento(r);
+
+    testadas++;
+    soma += c;
+    if (c < cmelhor - 1e-9) {
+        cmelhor = c;
+        for (i = 0; i < N; i++)
+            melhor[i] = r[i];
+    }
+    if (c > cpior + 1e-9) {
+        cpior = c;
+        for (i = 0; i < N; i++)
+            pior[i] = r[i];
+    }
+}
+
+void troca(int r[], int i, int j) {
+    int aux = r[i];
+    r[i] = r[j];
+    r[j] = aux;
+}
+
+/* as posicoes antes de k estao decididas; tenta em k
+   cada uma das cidades que sobraram */
+void permuta(int r[], int k) {
+    int i;
+
+    if (k == N) {
+        if (r[1] < r[N - 1])     /* descarta o sentido inverso */
+            avalia(r);
+        return;
+    }
+    for (i = k; i < N; i++) {
+        troca(r, k, i);
+        permuta(r, k + 1);
+        troca(r, k, i);          /* desfaz */
+    }
+}
+```
+
+```{.c .executavel inclui="ot-base ot-permuta"}
+//... incluir aqui a base, avalia, troca e permuta
+int main(void) {
+    int r[N], i;
+
+    for (i = 0; i < N; i++)
+        r[i] = i;
+    permuta(r, 1);               /* a cidade 1 fica na posicao 0 */
+    printf("roteiros: %ld\n", testadas);
+    printf("melhor:   ");
+    mostra(melhor);
+    printf("  %.3f\n", cmelhor);
+    printf("pior:     ");
+    mostra(pior);
+    printf("  %.3f\n", cpior);
+    printf("media:    %.3f\n", soma / testadas);
+    return 0;
+}
+```
+
+::: {.content-hidden when-format="html:js"}
+A saída do programa:
+
+```text
+roteiros: 60
+melhor:   1 2 5 6 4 3 1  22.467
+pior:     1 5 4 3 2 6 1  32.844
+media:    27.979
+```
+:::
+
+O melhor roteiro é o que já conhecíamos, no sentido inverso. Agora sabemos que é **ótimo**, porque não resta outro a testar. É essa a
+vantagem da força bruta: ela vem com a prova. A @fig-ot-sessenta mostra os 60 comprimentos.
+
+![O comprimento dos 60 roteiros. O ótimo, em verde, é o primeiro.](images/ot-sessenta.png){#fig-ot-sessenta width=90% fig-alt="Sessenta barras em ordem crescente, de 22,5 a 32,8. A primeira, a do ótimo, está em verde."}
+
+### Quando $n$ cresce
+
+Seis cidades se resolvem num instante. O próximo programa calcula o número de roteiros e o tempo que a força bruta levaria a cem milhões de
+roteiros por segundo. É uma suposição generosa: o programa acima, medido no computador em que este livro foi escrito, avalia cerca de 16 milhões por segundo.
+
+```{.c .executavel}
+#include <stdio.h>
+
+/* escreve um tempo na maior unidade que cabe */
+void mostratempo(double s) {
+    if (s < 60)
+        printf("%.3g segundos\n", s);
+    else if (s < 3600)
+        printf("%.3g minutos\n", s / 60);
+    else if (s < 86400)
+        printf("%.3g horas\n", s / 3600);
+    else if (s < 365.25 * 86400)
+        printf("%.3g dias\n", s / 86400);
+    else
+        printf("%.3g anos\n", s / (365.25 * 86400));
+}
+
+int main(void) {
+    int n;
+    double rotas = 1;            /* com 3 cidades, 1 roteiro */
+
+    for (n = 4; n <= 26; n++) {
+        rotas *= n - 1;          /* (n-1)!/2 a partir de (n-2)!/2 */
+        if (n % 2 == 0) {
+            printf("%2d cidades  %9.3g roteiros  ", n, rotas);
+            mostratempo(rotas / 1e8);
+        }
+    }
+    return 0;
+}
+```
+
+::: {.content-hidden when-format="html:js"}
+A saída do programa:
+
+```text
+ 4 cidades          3 roteiros  3e-08 segundos
+ 6 cidades         60 roteiros  6e-07 segundos
+ 8 cidades   2.52e+03 roteiros  2.52e-05 segundos
+10 cidades   1.81e+05 roteiros  0.00181 segundos
+12 cidades      2e+07 roteiros  0.2 segundos
+14 cidades   3.11e+09 roteiros  31.1 segundos
+16 cidades   6.54e+11 roteiros  1.82 horas
+18 cidades   1.78e+14 roteiros  20.6 dias
+20 cidades   6.08e+16 roteiros  19.3 anos
+22 cidades   2.55e+19 roteiros  8.09e+03 anos
+24 cidades   1.29e+22 roteiros  4.1e+06 anos
+26 cidades   7.76e+24 roteiros  2.46e+09 anos
+```
+:::
+
+De 12 para 14 cidades, o tempo passa de 0,2 segundo para meio minuto. Com 20, são 19 anos; com 26, 2,5 bilhões de anos. Acrescentar uma
+cidade a um problema de $n$ multiplica o trabalho por $n$. É a **explosão combinatória**.
+
+Um computador mais rápido quase não ajuda. Um que fosse mil vezes mais veloz resolveria 20 cidades em uma semana, mas com 22 já precisaria de 8 anos.
+O ganho de mil vezes compra duas ou três cidades.
+
+### Fazer melhor que a força bruta
+
+É possível achar o ótimo sem testar tudo. A ideia de Held e Karp [@heldkarp1962] é não refazer contas. Para prolongar um caminho que já
+passou por um conjunto de cidades e está em $j$, não importa em que ordem elas foram visitadas; importa só o menor caminho que chega a essa situação.
+Guarda-se um número para cada par formado por um conjunto e uma cidade final, e os conjuntos maiores são calculados a partir dos menores. É a
+**programação dinâmica**.
+
+No programa, um conjunto é um inteiro em que cada bit diz se uma cidade está presente:
+
+```{.c .executavel}
+#include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
+
+#define N 20                     /* numero de cidades */
+#define TOTAL (1 << (N - 1))     /* subconjuntos das outras N - 1 */
+
+double x[N], y[N];
+float d[N][N];
+float (*custo)[N - 1];           /* tabela TOTAL x (N - 1) */
+unsigned int semente = 42;
+
+double sorteio(void) {
+    semente = (semente * 1103515245u + 12345u) & 0x7fffffffu;
+    return semente / 2147483648.0;
+}
+
+int main(void) {
+    int i, j, s;
+    float c, melhor = 1e30;
+
+    custo = malloc(TOTAL * sizeof *custo);       /* 40 MB */
+    if (custo == NULL) {
+        printf("falta memoria\n");
+        return 1;
+    }
+    for (i = 0; i < N; i++) {
+        x[i] = (int) (sorteio() * 100 + 0.5) / 10.0;
+        y[i] = (int) (sorteio() * 100 + 0.5) / 10.0;
+    }
+    for (i = 0; i < N; i++)
+        for (j = 0; j < N; j++)
+            d[i][j] = sqrt((x[i] - x[j]) * (x[i] - x[j])
+                           + (y[i] - y[j]) * (y[i] - y[j]));
+
+    /* custo[s][j]: menor caminho que sai da ultima cidade, passa
+       pelas cidades do conjunto s e termina em j */
+    for (s = 1; s < TOTAL; s++)
+        for (j = 0; j < N - 1; j++) {
+            custo[s][j] = 1e30;
+            if (!(s >> j & 1))
+                continue;
+            if (s == 1 << j)
+                custo[s][j] = d[N - 1][j];
+            for (i = 0; i < N - 1; i++)
+                if (i != j && (s >> i & 1)) {
+                    c = custo[s ^ (1 << j)][i] + d[i][j];
+                    if (c < custo[s][j])
+                        custo[s][j] = c;
+                }
+        }
+    for (j = 0; j < N - 1; j++) {        /* fecha o ciclo */
+        c = custo[TOTAL - 1][j] + d[j][N - 1];
+        if (c < melhor)
+            melhor = c;
+    }
+    printf("otimo de %d cidades: %.3f\n", N, melhor);
+    free(custo);
+    return 0;
+}
+```
+
+::: {.content-hidden when-format="html:js"}
+A saída do programa:
+
+```text
+otimo de 20 cidades: 34.377
+```
+:::
+
+Vinte cidades, que custariam 19 anos, resolvem-se em cerca de um segundo. Essas cidades reaparecem nos próximos capítulos, e é daqui que sabemos que o ótimo delas é
+34,377. O preço é a memória: a tabela tem perto de 10 milhões de números e dobra, com folga, a cada cidade a mais. O número de operações
+é proporcional a $n^2 2^n$, muito menor que o fatorial, mas ainda exponencial (@fig-ot-explosao). Com 40 cidades, a tabela não cabe em computador nenhum
+de uso comum.
+
+![O crescimento de três funções. Cada marca do eixo vertical multiplica o valor.](images/ot-explosao.png){#fig-ot-explosao width=90% fig-alt="Gráfico em escala logarítmica para n de 4 a 30. A curva do fatorial sobe mais depressa, a de n ao quadrado vezes dois elevado a n vem abaixo, e a de n ao quadrado quase não sai do lugar."}
+
+## Problemas difíceis
+
+A explosão do número de soluções, sozinha, não torna um problema difícil. Entre dois pontos de um mapa há uma quantidade enorme de caminhos, e o
+aplicativo do celular acha o mais curto num instante, porque existe um algoritmo que não precisa olhar todos. O que falta ao caixeiro viajante
+é um algoritmo assim.
+
+Chamamos um algoritmo de **eficiente** quando o tempo que gasta, no pior caso, é limitado por um polinômio no tamanho da entrada, como $n^2$ ou $n^3$. A teoria da complexidade
+organiza os problemas a partir daí. Ela trabalha com perguntas de resposta sim ou não:
+
+- **P** é a classe das perguntas que se respondem com um algoritmo eficiente;
+- **NP** é a classe das perguntas cujo "sim" pode ser **conferido** com um algoritmo eficiente, se alguém fornecer a solução.
+
+"Existe um roteiro com comprimento de no máximo 23?" está em NP: dado o roteiro, basta somar. Encontrá-lo é outra história.
+
+::: {#def-ot-np}
+## NP-completo e NP-difícil
+Um problema é **NP-difícil** se um algoritmo eficiente para ele permitiria resolver com eficiência todos os problemas de NP. Um problema de
+decisão é **NP-completo** se é NP-difícil e está em NP.
+:::
+
+Karp mostrou em 1972 que decidir se um grafo tem um ciclo hamiltoniano é NP-completo [@karp1972]. Daí se conclui que a versão de decisão do
+caixeiro viajante, "existe um roteiro com comprimento de no máximo $k$?", também é, e que o problema de otimização é NP-difícil. Ninguém conhece um algoritmo eficiente para nenhum
+problema NP-completo, e ninguém provou que não exista. É a pergunta P = NP?, em aberto desde os anos 1970.
+
+Três enganos são frequentes:
+
+- **"todo problema de otimização combinatória é NP-difícil."** Não: o caminho mais curto entre dois pontos e a árvore geradora mínima são combinatórios e têm algoritmos eficientes;
+- **"NP-difícil quer dizer impossível."** Não: diz respeito ao crescimento do tempo no **pior caso**. Com métodos exatos muito elaborados, já se achou e
+  provou o ótimo de uma instância de 85.900 cidades [@applegate2009];
+- **"se é NP-difícil, só restam heurísticas."** Também não: antes, vale perguntar se a sua instância é pequena, se tem uma estrutura especial ou se um método exato já resolve.
+
+Quando nada disso serve, e é preciso uma boa resposta em pouco tempo, muda-se a pergunta. Em vez de **o melhor** roteiro, com prova, procura-se um roteiro **bom**, agora.
+É o que faz o @sec-heuristicas.
+
+## Exercícios
+
+1. Para cada problema, diga quais são as variáveis, as restrições e a função objetivo, e se o domínio é discreto ou contínuo: (a) montar a grade de horários
+   de uma escola; (b) escolher a temperatura e a pressão de um forno para gastar menos gás; (c) escolher que objetos levar numa mochila que suporta 10 kg.
+2. Calcule à mão o comprimento do roteiro 1, 4, 6, 5, 2, 3 e confira com o primeiro programa.
+3. Liste os roteiros distintos para quatro cidades. Confira a quantidade com a @eq-ot-roteiros.
+4. Quantos roteiros haveria se a distância de ida fosse diferente da de volta? E se a entregadora não precisasse voltar ao depósito?
+5. Altere o programa da força bruta para contar quantos dos 60 roteiros ficam a no máximo 5% do ótimo.
+6. Acrescente à função `permuta` uma **poda**: some o comprimento do trecho já montado e abandone-o quando ele já for maior que o melhor roteiro conhecido.
+   Conte quantas chamadas são evitadas. O resultado continua sendo ótimo? Por quê?
+7. Na busca em grade, cada variável contínua recebe 100 valores igualmente espaçados. Quantas avaliações são necessárias com 2, 5 e 13 variáveis? Compare com a explosão combinatória
+   do caixeiro viajante.
+8. Resolva o problema dos dois geradores para uma demanda de 450 MW. A derivada ainda dá a resposta? Que papel têm os limites?
+9. Um computador resolve por força bruta 14 cidades em um minuto. Quantas cidades resolve em um dia? E outro, cem vezes mais rápido?
+10. O programa de Held e Karp só devolve o comprimento. Altere-o para mostrar também o roteiro, guardando de que cidade veio cada valor da tabela. Teste com 12 cidades.

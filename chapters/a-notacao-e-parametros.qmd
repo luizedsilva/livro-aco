@@ -1,0 +1,166 @@
+# Notação e parâmetros {#sec-notacao-e-parametros}
+
+Este apêndice é para consulta. Reúne os símbolos do livro, as fórmulas principais de cada algoritmo e os valores de parâmetros que usamos, com a indicação de onde cada um foi definido.
+
+## Símbolos com mais de um significado
+
+O livro junta duas áreas, e cada uma já tinha a sua notação. Preferimos manter as letras que você encontrará em outros textos. O preço é que algumas se repetem:
+
+| Símbolo | Em um lugar | Em outro |
+|:------:|:---------------------------|:----------------------------|
+| $\lambda$ | grau de descrença (@sec-anotada) | preço da energia (@sec-despacho); limiar da ramificação (@sec-experimentos) |
+| $\mu$ | grau de crença (@sec-anotada) | média da normal (@sec-continuo) |
+| $\xi$ | evaporação local do ACS (@sec-variantes) | largura da busca no contínuo (@sec-continuo) |
+| $q$ | número sorteado no ACS (@sec-variantes) | preferência pelas melhores no contínuo (@sec-continuo) |
+| $k$ | número da formiga (@sec-ant-system) | tamanho do arquivo (@sec-continuo) |
+| $N$ | total de iterações (@sec-formiga-paraconsistente) | número de cidades, nos programas |
+| $e$ | número de formigas elitistas (@sec-variantes) | coeficiente do efeito de válvula (@sec-despacho) |
+| $f$ | função objetivo (@sec-otimizacao) | coeficiente do efeito de válvula (@sec-despacho) |
+| F | falso, um dos estados da lógica (@sec-anotada) | custo $F_i$ do gerador $i$ (@sec-despacho) |
+
+: Letras que mudam de sentido conforme o capítulo. {#tbl-no-repetidos}
+
+## Símbolos
+
+### Otimização e colônia de formigas
+
+| Símbolo | Significado | Onde |
+|:---------:|:----------------------------------------|:-----------|
+| $S$, $\Omega$ | espaço de busca e conjunto de restrições | @sec-otimizacao |
+| $s$, $s^*$ | uma solução e uma solução ótima | @sec-otimizacao |
+| $f(s)$ | função objetivo, quase sempre um custo | @sec-otimizacao |
+| $n$ | número de cidades ou de variáveis | @sec-otimizacao |
+| $d_{ij}$ | distância entre as cidades $i$ e $j$ | @sec-otimizacao |
+| $m$ | número de formigas | @sec-ant-system |
+| $\tau_{ij}$ | feromônio na aresta $(i, j)$ | @sec-ant-system |
+| $\tau_0$ | feromônio inicial | @eq-as-inicial |
+| $\eta_{ij}$ | visibilidade, $1/d_{ij}$ no caixeiro viajante | @sec-ant-system |
+| $N_i^k$ | cidades que a formiga $k$, em $i$, ainda não visitou | @eq-as-escolha |
+| $p_{ij}^k$ | probabilidade de a formiga $k$ ir de $i$ para $j$ | @eq-as-escolha |
+| $L_k$ | comprimento da rota da formiga $k$ | @eq-as-atualizacao |
+| $L_{vp}$ | comprimento da rota do vizinho mais próximo | @eq-as-inicial |
+| $T_{mr}$, $L_{mr}$ | melhor rota até o momento e o seu comprimento | @eq-va-elitista |
+| $\Delta\tau_{ij}$ | feromônio depositado na aresta | @eq-as-atualizacao |
+| $\tau_{min}$, $\tau_{max}$ | limites do feromônio no MAX-MIN | @eq-va-mmas |
+| $d(s, s')$ | distância entre duas rotas, em arestas | @eq-ex-distancia |
+
+: Problemas discretos. {#tbl-no-discreto}
+
+| Símbolo | Significado | Onde |
+|:---------:|:----------------------------------------|:-----------|
+| $s_i^j$ | valor da variável $j$ na solução $i$ do arquivo | @sec-continuo |
+| $w_i$, $p_i$ | peso da solução $i$ e probabilidade de ser o guia | @eq-co-peso |
+| $\sigma$ | desvio padrão do sorteio em torno do guia | @eq-co-desvio |
+| $f'$ | função objetivo com penalidade | @eq-co-penalidade |
+| $P_i$ | potência do gerador $i$, em MW | @eq-de-custo |
+| $P_D$, $P_L$ | demanda e perdas, em MW | @eq-de-balanco |
+
+: Problemas contínuos e despacho. {#tbl-no-continuo}
+
+```{=latex}
+\clearpage
+```
+
+### Lógica paraconsistente
+
+| Símbolo | Significado | Onde |
+|:---------:|:----------------------------------------|:-----------|
+| $\neg$, $\wedge$, $\vee$, $\rightarrow$ | negação, conjunção, disjunção e implicação | @sec-nao-classicas |
+| $p_\mu$ | proposição $p$ com a anotação $\mu$ | @sec-anotada |
+| $(\mu; \lambda)$ | graus de crença e de descrença, de 0 a 1 | @sec-anotada |
+| V, F | verdadeiro e falso | @sec-anotada |
+| $\top$ | inconsistente: evidência a favor e contra | @sec-anotada |
+| $\bot$ | paracompleto: falta evidência | @sec-anotada |
+| $GC$, $GI$ | graus de certeza e de incerteza, de $-1$ a 1 | @eq-dc-graus |
+| $\varepsilon$ | grau de especialidade, de 0 a 1 | @sec-decisao |
+| qV, qF, q¬V, q¬F | quase-verdade, quase-falso e as negações | @tbl-dc-notaveis |
+
+: Lógica anotada e quadrado unitário. {#tbl-no-logica}
+
+### Siglas
+
+| Sigla | Significado |
+|:--------|:--------------------------------------------------|
+| ACO | *Ant Colony Optimization*, otimização por colônia de formigas |
+| ACS | *Ant Colony System*, uma das variantes do @sec-variantes |
+| LPA2v | lógica paraconsistente anotada com dois valores, a crença e a descrença |
+| LPA3v | a mesma lógica, com o grau de especialidade |
+| NA, NF | chave normalmente aberta e normalmente fechada |
+| QUPC | quadrado unitário do plano cartesiano |
+| TSPLIB | biblioteca de instâncias do caixeiro viajante |
+
+: Siglas usadas no livro. {#tbl-no-siglas}
+
+## Os algoritmos em uma página
+
+Todos escolhem o próximo passo pela roleta da @eq-as-escolha, com pesos $\tau_{ij}^\alpha\,\eta_{ij}^\beta$. O que os distingue:
+
+| Algoritmo | Como escolhe | Quem deposita | Feromônio inicial |
+|:-------------|:------------------|:--------------------|:---------------|
+| Ant System | roleta | todas as formigas (@eq-as-atualizacao) | $m / L_{vp}$ |
+| Elitista | roleta | todas, e a melhor rota com peso $e$ (@eq-va-elitista) | o do Ant System, no programa |
+| Por ranking | roleta | as $w - 1$ melhores e a melhor rota (@eq-va-ranking) | o do Ant System, no programa |
+| ACS | direta com probabilidade $q_0$; se não, roleta | só a melhor rota; há evaporação local (@eq-va-acs-local) | $1 / (n\,L_{vp})$ |
+| MAX-MIN | roleta | só uma formiga, com limites (@eq-va-mmas) | $\tau_{max}$ |
+| Híbrido | direta se $\lambda \leq (t/N)^\delta$; se não, roleta | como no MAX-MIN | $\tau_{max}$ |
+
+: Os algoritmos para problemas discretos. {#tbl-no-algoritmos}
+
+No contínuo, um arquivo de $k$ soluções ocupa o lugar do feromônio. A formiga escolhe um guia pela @eq-co-peso e sorteia cada variável em torno dele, com o desvio da @eq-co-desvio.
+
+A decisão paraconsistente cabe em uma linha, em que $x$, $z$ e $y$ são a maior, a segunda e a menor atração:
+
+$$
+\lambda = \frac{z - y}{x - y}, \qquad
+\varepsilon = 1 - \left(\frac{t}{N}\right)^{\delta}, \qquad
+\text{direto se } \lambda \leq 1 - \varepsilon .
+$$
+
+No despacho, a descrença tem outra forma, a da @eq-de-lambda.
+
+## Parâmetros
+
+A @tbl-no-parametros diz o que cada parâmetro faz e como se chama nos programas.
+
+| Símbolo | No programa | O que acontece quando aumenta |
+|:-------:|:--------:|:----------------------------------------|
+| $\alpha$ | `alfa` | o feromônio pesa mais; grande demais, a colônia estagna |
+| $\beta$ | `beta` | a heurística pesa mais; no limite, vira o algoritmo guloso |
+| $\rho$ | `rho` | a memória é mais curta, e a convergência, mais rápida |
+| $m$ | `M`, `formigas` | mais rotas por iteração e, com o mesmo tempo, menos iterações |
+| $q_0$ | `q0` | mais decisões diretas, menos exploração |
+| $\xi$ (ACS) | `csi` | as arestas usadas na iteração perdem atração mais depressa |
+| $\delta$ | `delta` | a roleta dura mais, e a confiança só vem no fim |
+| $k$ | `k` | o arquivo guarda mais soluções e demora mais a convergir |
+| $q$ | `q` | os guias variam mais, e a busca é menos gulosa |
+| $\xi$ (cont.) | `csi` | sorteios mais longe do guia, e convergência mais lenta |
+
+: O efeito de cada parâmetro. {#tbl-no-parametros}
+
+### Valores para começar
+
+Não há valores universais. Os da @tbl-no-valores são os que apareceram no livro, e servem de ponto de partida.
+
+| Algoritmo | Valores | De onde vêm |
+|:-----------------|:-----------------------------|:------------------------|
+| Ant System | $\alpha = 1$, $\beta = 5$, $\rho = 0{,}5$, $m \approx n$ | experimentos originais [@dorigo1996] |
+| Ant System, nos programas | $\alpha = 1$, $\beta = 2$, $\rho = 0{,}1$ | @sec-ant-system |
+| ACS | $\beta = 2$, $\rho = \xi = 0{,}1$, $q_0 = 0{,}9$, $m = 10$ | autores do método [@dorigo1997] |
+| MAX-MIN, pouco tempo | $\alpha = 1$, $\beta = 5$, $\rho = 0{,}5$ | grade com 1.000 rotas, @fig-ex-parametros |
+| MAX-MIN, mais tempo | $\alpha = 1$, $\beta = 5$, $\rho = 0{,}1$ | grade com 10.000 rotas, conferida em outras instâncias |
+| Híbrido, caixeiro viajante | $\beta = 2$, $\rho = 0{,}05$, $\delta = 0{,}5$ | ajuste com 100 iterações, @sec-formiga-paraconsistente |
+| Híbrido, rede elétrica | $\alpha = 2$, $\delta = 4$, $\rho = 0{,}1$, $m = 30$ | tese, exceto $\rho$, @sec-restabelecimento |
+| Contínuo, para testes | $k = 50$, $m = 2$, $q = 0{,}1$, $\xi = 0{,}85$ | @tbl-co-experimento |
+| Contínuo, treze geradores | $q = 0{,}1$, $\xi = 0{,}25$, $\delta = 8$ | partidas curtas, @sec-despacho |
+
+: Valores de partida e a sua origem. {#tbl-no-valores}
+
+### Como ajustar
+
+1. **Fixe o orçamento** antes de tudo: quantas soluções a colônia pode construir. O melhor $\rho$ com mil rotas não é o melhor com cem mil.
+2. **Comece pela heurística.** Teste $\beta$ em 1, 2, 5 e 10. Na mochila do @sec-modelagem, com 50 itens, foi o expoente da heurística que levou a colônia a vencer a regra gulosa.
+3. **Depois a evaporação**: 0,02, 0,1 e 0,5. Pouco tempo pede $\rho$ maior.
+4. **Varie os dois juntos**, porque interagem (@sec-experimentos).
+5. **Deixe $\alpha = 1$**, a não ser que tenha um motivo para mudar.
+6. **Separe treino e teste.** Os valores escolhidos em umas instâncias devem ser medidos em outras.
+7. **Compare com a referência**: a regra gulosa, a busca local com reinícios e o ótimo de casos pequenos.
