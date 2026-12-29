@@ -197,6 +197,8 @@ Toda teoria trivial é inconsistente, pois, se tudo é teorema, $p$ e $\neg p$ t
 Uma lógica é **paraconsistente** se nela uma teoria pode ser inconsistente sem ser trivial.
 :::
 
+É a definição de Da Silva Filho [@silvafilho1999], seguida também na tese que deu origem a este livro. Ela diz o mesmo que "a explosão não vale". Se de $p$ e $\neg p$ não se deduz alguma fórmula, a teoria que parte das duas é inconsistente e não é trivial. E, se a explosão vale, qualquer contradição leva a tudo, e não há teoria assim.
+
 A @fig-nc-teorias resume a diferença. Entre a teoria sem contradições e a teoria inútil, há um terreno que a lógica clássica não enxerga, e é nele que vivem as bases de dados reais.
 
 ![Três tipos de teoria. A lógica clássica não admite o do meio.](images/nc-teorias.png){#fig-nc-teorias width=100% fig-alt="Três caixas lado a lado: consistente, inconsistente mas não trivial, e trivial. A lógica clássica permite a primeira e a terceira; uma lógica paraconsistente permite as três."}
@@ -330,9 +332,11 @@ p, p implica q, logo q   vale     falha com p = A, q = F
 O que há para observar:
 
 - o passo 3, de $p$ para $p \vee q$, continua valendo. Quem falha é o **silogismo disjuntivo**, com $p$ valendo A e $q$, F. É o que se suspeitava;
-- o terceiro excluído e a própria **não contradição** continuam sendo fórmulas sempre aceitas. Uma lógica pode ser paraconsistente e conservar $\neg(p \wedge \neg p)$; o que ela precisa abandonar é a explosão. Outras, como os sistemas de Newton da Costa, abandonam
-  também essa fórmula [@dacosta1974];
+- o terceiro excluído e a própria **não contradição** continuam sendo fórmulas sempre aceitas. Uma lógica pode ser paraconsistente e conservar $\neg(p \wedge \neg p)$; o que ela precisa abandonar é a explosão. Newton da Costa quis mais: nos seus sistemas, essa
+  fórmula também não vale em geral [@dacosta1974];
 - a última linha é a mais incômoda. "De $p$ e $p \rightarrow q$, conclui-se $q$", a regra chamada ***modus ponens***, também falha. Como $p \rightarrow q$ é $\neg p \vee q$, ela é o silogismo disjuntivo com outra roupa.
+
+É comum ler que a lógica paraconsistente "derroga o princípio da não contradição". A frase tem dois sentidos. Se quer dizer que $p$ e $\neg p$ podem ser aceitas juntas sem que tudo se perca, vale para todas. Se quer dizer que a fórmula $\neg(p \wedge \neg p)$ deixa de ser um princípio, vale só para algumas.
 
 Uma lógica sem *modus ponens* conclui pouco. Esse é o preço **desta** construção, e não de toda lógica paraconsistente: há sistemas que definem a implicação de outra forma e conservam a regra. É um dos motivos para existirem muitas lógicas paraconsistentes, e não uma só. A
 do @sec-anotada segue outro caminho: em vez de um valor a mais, cada proposição traz números que medem a evidência a favor e contra.

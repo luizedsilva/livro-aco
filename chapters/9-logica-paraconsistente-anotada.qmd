@@ -436,7 +436,7 @@ $$
 \mathord{\sim}(\mu; \lambda) = (\lambda; \mu).
 $$ {#eq-an-troca}
 
-Quando $\mu + \lambda = 1$, isto é, quando a informação é consistente e completa, as duas negações coincidem: $(0{,}9; 0{,}1)$ vira $(0{,}1; 0{,}9)$ pelas duas. Fora daí, divergem. A troca deixa $\top$ e $\bot$ onde estão: se os sensores se contradizem sobre $p$, contradizem-se também sobre a sua negação. A de Martins leva cada um ao outro.
+Quando $\mu + \lambda = 1$, isto é, quando a informação é consistente e completa, as duas negações coincidem: $(0{,}9; 0{,}1)$ vira $(0{,}1; 0{,}9)$ pelas duas. Fora daí, divergem. A troca deixa $\top$ e $\bot$ onde estão: se os sensores se contradizem sobre $p$, contradizem-se também sobre a sua negação. É o que faz a lógica de três valores do @sec-nao-classicas, em que a negação de A é A. A de Martins leva cada um ao outro.
 
 Este livro usa a de Martins, a @eq-an-negacao, porque é dela que deriva o trabalho dos próximos capítulos. Ao ler outros textos, confira qual das duas está em uso. A formiga não nega proposições, e a escolha não altera os algoritmos.
 
