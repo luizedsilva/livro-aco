@@ -10,7 +10,7 @@ O título junta as duas ideias. Um bando não tem chefe nem mapa, e os seus memb
 
 ## De onde veio {.unnumbered}
 
-A origem é a tese de doutorado de Luiz Eduardo da Silva, defendida em 2012 na Universidade Federal de Itajubá e orientada por Germano Lambert Torres e Luiz Eduardo Borges da Silva. A lógica que as formigas usam vem de um trabalho anterior, a tese de Helga Gonzaga Martins, defendida em 2003 na mesma universidade.
+A origem é a tese de doutorado de Luiz Eduardo da Silva, defendida em 2012 na Universidade Federal de Itajubá e orientada pelos outros dois autores, Germano Lambert Torres e Luiz Eduardo Borges da Silva. A lógica que as formigas usam vem de um trabalho anterior, a tese de Helga Gonzaga Martins, defendida em 2003 na mesma universidade.
 
 Este texto não é a tese. A teoria foi reescrita para quem está começando, os programas foram feitos de novo e há experimentos novos em todos os temas.
 
@@ -82,7 +82,7 @@ O livro também está disponível online, em <https://luizedsilva.github.io/livr
 
 <!-- Revisar: rascunho só com agradecimentos ligados ao conteúdo do livro. Os autores decidem se ficam, quem falta e os agradecimentos pessoais; convém avisar as pessoas citadas. -->
 
-A Luiz Eduardo Borges da Silva, que orientou a tese com um dos autores. A Helga Gonzaga Martins, cujo trabalho deu a este a sua lógica. A Tiago Silveira e Humberto Brandão, que ampliaram conosco os experimentos do híbrido. À Universidade Federal de Itajubá, onde a pesquisa foi feita, e à Universidade Federal de Alfenas, que permitiu iniciá-la.
+A Helga Gonzaga Martins, cujo trabalho deu a este a sua lógica. A Tiago Silveira e Humberto Brandão, que ampliaram conosco os experimentos do híbrido. À Universidade Federal de Itajubá, onde a pesquisa foi feita, e à Universidade Federal de Alfenas, que permitiu iniciá-la.
 
 ## Sobre a produção do livro {.unnumbered}
 

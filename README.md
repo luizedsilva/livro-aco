@@ -2,7 +2,7 @@
 
 Colônia de formigas e lógica paraconsistente, com códigos em C e Python.
 
-Livro de Luiz Eduardo da Silva e Germano Lambert Torres, feito em Quarto a partir da tese de doutorado do primeiro autor (Universidade Federal de Itajubá, 2012).
+Livro de Luiz Eduardo da Silva, Germano Lambert Torres e Luiz Eduardo Borges da Silva, feito em Quarto a partir da tese de doutorado do primeiro autor (Universidade Federal de Itajubá, 2012).
 Os programas em C rodam na própria página; o apêndice C traz as versões em Python.
 
 ## Comandos

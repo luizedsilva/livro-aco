@@ -2,7 +2,7 @@
   "titulo": "Inteligência de Bando",
   "subtitulo": "Colônia de formigas e lógica paraconsistente, com códigos em C e Python",
   "slug": "livro-aco",
-  "autores": ["Luiz Eduardo da Silva", "Germano Lambert Torres"],
+  "autores": ["Luiz Eduardo da Silva", "Germano Lambert Torres", "Luiz Eduardo Borges da Silva"],
   "motor": "c",
   "simuladores": true,
   "partes": [

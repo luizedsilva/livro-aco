@@ -1,3 +1,9 @@
 # Sobre os autores {.unnumbered}
 
-<!-- A escrever. -->
+<!-- Revisar: rascunho escrito a partir dos currículos Lattes, consultados em 29/12/2026. Cada autor deve aprovar o seu parágrafo. -->
+
+**Luiz Eduardo da Silva** é professor da Universidade Federal de Alfenas (UNIFAL-MG) desde 2006. Formou-se em Ciência da Computação na Universidade Federal de São Carlos (1990), fez o mestrado na mesma área na Universidade Estadual de Campinas (1999) e o doutorado em Engenharia Elétrica na Universidade Federal de Itajubá (2012), com a tese que deu origem a este livro. Leciona em cursos de computação desde 1991, em disciplinas como algoritmos, estruturas de dados e compiladores. Trabalha com processamento de imagens, inteligência artificial e otimização.
+
+**Germano Lambert Torres** é engenheiro eletricista (1982) e mestre em Engenharia Elétrica (1986) pela Escola Federal de Engenharia de Itajubá, hoje Universidade Federal de Itajubá (UNIFEI), e doutor pela École Polytechnique de Montréal, no Canadá (1990). É também formado em Ciências Econômicas e em Matemática. Foi professor titular da UNIFEI, onde lecionou de 1983 a 2012 e foi pró-diretor de Pesquisa e Pós-Graduação. Foi professor visitante da University of Waterloo. Orientou mais de 80 dissertações e teses e é autor ou coautor de 12 livros. É *Life Fellow* do IEEE, a associação internacional de engenheiros eletricistas e eletrônicos.
+
+**Luiz Eduardo Borges da Silva** é engenheiro eletricista (1977) e mestre em Engenharia Elétrica (1982) pela Universidade Federal de Itajubá, e doutor pela École Polytechnique de Montréal (1988). Fez pós-doutorado na University of Tennessee, em Knoxville. Foi professor titular da UNIFEI até 2021, onde coordenou o Grupo de Eletrônica e Controle Industrial, e é professor titular do Instituto Gnarus. Orientou mais de 80 dissertações e teses. Trabalha com sistemas inteligentes, eletrônica de potência e manutenção preditiva, e foi um dos primeiros a aplicar o controle inteligente a conversores de energia. É *Senior Member* do IEEE.
