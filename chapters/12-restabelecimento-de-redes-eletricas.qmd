@@ -530,9 +530,11 @@ Com dez iterações de dez formigas, as cem execuções restabelecem a rede na f
 
 ### Uma rede de 201 barras
 
-O teste da tese usa uma rede de distribuição com 201 barras e 239 linhas, das quais 39 têm chave NA e 37, chave NF [@ramirez1998]. Três linhas saem da fonte, e a capacidade de cada linha é 7983. A carga total é 15195.
+O teste da tese usa uma rede de distribuição com 201 barras e 239 linhas, das quais 39 têm chave NA e 37, chave NF. Três linhas saem da fonte. A carga total é 15195 kVA, e a capacidade de cada linha, 7983 kVA.
 
-<!-- Revisar: o artigo de 1998 ainda não foi lido. Em outro artigo dos mesmos autores (IEEE Trans. Power Systems, v. 16, n. 1, p. 111-118, 2001), a rede "caso 1" tem 201 barras, mas 226 rotas, e não 239; as cargas da rede "caso 2" estão em kVA; e a maior parte dos dados veio de uma concessionária espanhola. Confirmar a origem do arquivo sep201.lin e pedir autorização antes de distribuí-lo. -->
+Ela foi adaptada de uma rede de 10 kV usada por Ramírez-Rosado e Bernal-Agustín [-@ramirez1998] em um problema de projeto: escolher que linhas construir. São deles as barras, as cargas e 226 das linhas, com dados fornecidos, na maior parte, por uma concessionária espanhola. A adaptação acrescentou 13 linhas com chave NA, a posição das chaves NF e a capacidade única, e trocou entre si os números das barras 1 e 201: aqui, a fonte é a 1. A mesma adaptação aparece em Moraes et al. [-@moraes2022].
+
+<!-- Revisar: conferido com o artigo de 1998 (caso 2, figuras 2 e 3 e tabela 3). Quem fez a adaptação: perguntar a Germano Lambert Torres. -->
 
 ![A rede de 201 barras com a falha na linha 1–91 e uma das soluções. A fonte é o quadrado.](images/re-201.png){#fig-re-201 width=100% fig-alt="Mapa da rede. A falha, em vermelho, apaga 40 barras à esquerda. Duas linhas verdes mostram as chaves fechadas, 19–57 e 20–56, e uma laranja, a chave aberta, 20–48."}
 
@@ -554,6 +556,8 @@ Refizemos os oito testes da tese com um programa independente. As cargas atendid
 Sete das oito são ótimas. A segunda, de cinco operações, a própria tese aponta como menos qualificada.
 
 A tese observa que a falha 1–91 foi a mais difícil. Agora podemos dizer por quê. Perdida essa linha, as outras duas que saem da fonte levam no máximo $2 \times 7983 = 15966$, e a carga é 15195: a folga é de 5%. Das 27417 combinações de três operações, só **duas** resolvem a falha. Para a falha 1–122, são oito.
+
+A folga é tão pequena que um detalhe nos dados muda o resultado. No artigo original, as barras 193 e 194 têm carga de 23 kVA cada; no arquivo da tese, que usamos aqui, têm zero. Com as cargas do artigo, a primeira solução da tabela passa a levar 7996 kVA pela linha 1–189, 13 acima da capacidade, e nenhuma solução de três operações resolve a falha 1–91. O mínimo sobe para cinco, e a segunda solução da tese passa a ser ótima. As outras seis não mudam.
 
 ### A busca exaustiva, de novo
 
@@ -605,7 +609,7 @@ Cada par de operações a mais multiplica o trabalho por cerca de cinquenta. A b
 
 ### O que podemos afirmar
 
-- As oito soluções da tese são válidas, e sete têm o número mínimo de operações.
+- Com os dados da tese, as oito soluções são válidas, e sete têm o número mínimo de operações.
 - Para uma falha por vez, nesta rede, uma busca exaustiva bem podada é mais rápida que a colônia e prova o ótimo.
 - Com menos folga, a colônia começa a compensar. No caso de cinco operações, ela chega ao mínimo em 98% das execuções, com cerca de um sexto dos cálculos da busca exaustiva.
 - O feromônio nas chaves funciona: a colônia aprende, e o ganho sobre o sorteio é grande.

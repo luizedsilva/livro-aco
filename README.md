@@ -37,7 +37,7 @@ cd capa-livro-aco && python3 gerar.py   # gera a capa (precisa do google-chrome 
 Apêndices: A, notação e parâmetros; B, respostas dos exercícios; C, programas em Python.
 
 As figuras e as tabelas de experimentos são geradas pelos arquivos `chapters/images/cap*`, e as contas do apêndice B, pelos `respostas-cap*.c`.
-O arquivo `cap12-rede201.txt`, com os dados da rede de 201 barras, não está no repositório: falta confirmar se pode ser distribuído. Sem ele, só o experimento e a figura dessa rede não podem ser refeitos; o livro é gerado normalmente.
+O arquivo `cap12-rede201.txt`, com os dados da rede de 201 barras, não está no repositório: a rede foi adaptada de Ramírez-Rosado e Bernal-Agustín (1998), e falta confirmar se o arquivo pode ser distribuído. Sem ele, só o experimento e a figura dessa rede não podem ser refeitos; o livro é gerado normalmente.
 
 ## Programas em Python
 
