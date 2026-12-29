@@ -452,7 +452,7 @@ O problema contínuo virou **combinatório**: escolher uma válvula para cada ge
 
 ### Treze geradores
 
-O segundo caso tem 13 geradores e demanda de 1800 MW [@sinha2003]:
+O segundo caso tem 13 geradores e demanda de 1800 MW. É usado desde Sinha e colaboradores [@sinha2003], e os números abaixo são os de Coelho e Mariani [@coelho2006], que a tese também usou:
 
 ```{.c #de-treze}
 /* os treze geradores; os iguais ficam lado a lado */
@@ -574,9 +574,7 @@ A @tbl-de-comparacao põe o valor ao lado dos publicados.
 
 <!-- Revisar: a tabela da tese traz 18090,70 para a formiga paraconsistente e 17988,199 para o quase-Newton; as potências publicadas dão 18088,38, e o artigo de Coelho e Mariani traz 17998,199. -->
 
-Azzam e colaboradores [-@azzam2014], com um método que busca garantir o ótimo global, dão 17963,83 para o caso de treze. É o custo da **mesma** solução com as potências dos geradores 2 e 3 trocadas. Com os dados da nossa tabela, em que o gerador 3 tem $e = 150$ e o 2 tem $e = 200$, é mais barato deixar o 3 fora da válvula.
-
-<!-- Revisar: conferir se Azzam et al. usam e = 200 também no gerador 3, o que explicaria a diferença. -->
+Azzam e colaboradores [-@azzam2014], com um método que busca garantir o ótimo global, dão 17963,83 para o caso de treze. Não há contradição: os **dados** são outros. Eles citam a tabela de Sinha e colaboradores [@sinha2003], em que o gerador 3 tem $e = 200$; na de Coelho e Mariani, que usamos, ele tem $e = 150$. Trocando esse único número no programa, o ótimo passa a 17963,83. Antes de comparar dois custos publicados, confira se os dois resolveram o mesmo problema.
 
 ### Contar à colônia o que sabemos
 

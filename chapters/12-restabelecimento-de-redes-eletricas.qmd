@@ -532,7 +532,7 @@ Com dez iterações de dez formigas, as cem execuções restabelecem a rede na f
 
 O teste da tese usa uma rede de distribuição com 201 barras e 239 linhas, das quais 39 têm chave NA e 37, chave NF [@ramirez1998]. Três linhas saem da fonte, e a capacidade de cada linha é 7983. A carga total é 15195.
 
-<!-- Revisar: confirmar em Ramirez-Rosado e Bernal-Agustin (1998) a origem dos dados do arquivo sep201.lin, a unidade das cargas e se a rede pode ser distribuída com o livro. -->
+<!-- Revisar: o artigo de 1998 ainda não foi lido. Em outro artigo dos mesmos autores (IEEE Trans. Power Systems, v. 16, n. 1, p. 111-118, 2001), a rede "caso 1" tem 201 barras, mas 226 rotas, e não 239; as cargas da rede "caso 2" estão em kVA; e a maior parte dos dados veio de uma concessionária espanhola. Confirmar a origem do arquivo sep201.lin e pedir autorização antes de distribuí-lo. -->
 
 ![A rede de 201 barras com a falha na linha 1–91 e uma das soluções. A fonte é o quadrado.](images/re-201.png){#fig-re-201 width=100% fig-alt="Mapa da rede. A falha, em vermelho, apaga 40 barras à esquerda. Duas linhas verdes mostram as chaves fechadas, 19–57 e 20–56, e uma laranja, a chave aberta, 20–48."}
 

@@ -349,7 +349,7 @@ A ideia de que o princípio da não contradição pudesse ser discutido aparece,
 | 1966 | Florencio Asenjo | cálculo de antinomias, base da lógica de três valores deste capítulo [@asenjo1966] |
 | 1976 | Francisco Miró Quesada | o nome "paraconsistente", a pedido de da Costa |
 | 1987 | V. S. Subrahmanian | programas lógicos com anotações quantitativas [@subrahmanian1987] |
-| 1999 | João Inácio da Silva Filho | métodos de interpretação da lógica anotada com dois valores [@silvafilho1999] |
+| 1999 | João Inácio da Silva Filho | métodos de aplicação da lógica anotada com dois valores [@silvafilho1999] |
 
 : Alguns marcos da lógica paraconsistente. {#tbl-nc-historia}
 

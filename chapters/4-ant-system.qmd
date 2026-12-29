@@ -328,8 +328,6 @@ grande demais, porque eles não fariam diferença até que a evaporação reduzi
 inicial. Uma boa escolha é a ordem de grandeza do que a colônia deposita numa iteração
 [@dorigo2004]:
 
-<!-- Revisar: conferir a fórmula de tau_0 no livro de Dorigo e Stützle (cap. 3); não consultado. -->
-
 $$
 \tau_0 = \frac{m}{L_{vp}},
 $$ {#eq-as-inicial}
