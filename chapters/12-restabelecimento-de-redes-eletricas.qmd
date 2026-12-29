@@ -524,7 +524,7 @@ custo 5: fecha 8-11 abre 11-12 fecha 9-12 abre 8-9 fecha 5-9
 ```
 :::
 
-Com dez iterações de dez formigas, as cem execuções restabelecem a rede na falha mais difícil. Troque 10 iterações por 3, e são 86. É um bom resultado, mas repare na conta: cem formigas, com várias avaliações cada uma, contra as **85** da busca exaustiva. Nesta rede, a colônia trabalha mais para saber menos, já que não prova que cinco é o mínimo.
+Com dez iterações de dez formigas, as cem execuções restabelecem a rede na falha mais difícil. Troque 10 iterações por 3, e são 86. É um bom resultado, mas repare na conta: cem formigas, com várias avaliações cada uma, contra as **85** da busca exaustiva. Nesta rede pequena, a busca exaustiva sai mais barata e ainda prova que cinco é o mínimo. A colônia está aqui para ser entendida e conferida.
 
 ## Resultados
 
@@ -559,11 +559,11 @@ A tese observa que a falha 1–91 foi a mais difícil. Agora podemos dizer por q
 
 Com as regras da fronteira e do trecho, quanto custa resolver **todas** as falhas possíveis dessa rede? São 200 linhas em serviço, e a busca precisou de 3147 cálculos de fluxo **no total**, uma fração de segundo. Em 192 falhas, uma operação basta; em 6, são necessárias três; em 2, uma barra de ponta não tem caminho alternativo.
 
-É uma lição que vale mais que o algoritmo. O que tornou o problema fácil foi o **modelo**: a árvore, a alternância das chaves, as duas regras. Depois dele, para esta rede e uma falha por vez, a colônia não é necessária.
+A tese não fez essa comparação, que surgiu quando refizemos os testes para este livro. O que tornou o problema fácil foi o **modelo**: a árvore, a alternância das chaves, as duas regras. Com ele, nesta rede e com uma falha por vez, a busca exaustiva já basta.
 
 ### Como a colônia se sai
 
-Mesmo assim, uma instância com ótimo conhecido é o lugar certo para medir a colônia. Fizemos 500 execuções na falha 1–91, com 30 formigas e 10 iterações, como na tese, mas $\rho = 0{,}1$ no lugar de 0,01, e contamos quantas chegam a três operações:
+Uma instância com ótimo conhecido tem outra utilidade: é o lugar certo para medir a colônia. Fizemos 500 execuções na falha 1–91, com 30 formigas e 10 iterações, como na tese, mas $\rho = 0{,}1$ no lugar de 0,01, e contamos quantas chegam a três operações:
 
 | Chaves NF consideradas | Heurística $\eta$ | Roleta | Paraconsistente | Sem feromônio |
 |:--------------|:-----------|:----:|:-----:|:-----:|
@@ -577,8 +577,8 @@ Mesmo assim, uma instância com ótimo conhecido é o lugar certo para medir a c
 Três observações:
 
 - **O feromônio ajuda.** Na última coluna, as chaves são sorteadas sem aprendizado, com o mesmo número de formigas, e o acerto cai em todas as linhas.
-- **A heurística pode atrapalhar.** Preferir chaves perto da fonte (@eq-re-heuristica) parecia razoável, mas aqui piora o resultado. As duas soluções ótimas abrem a chave 20–48, a 15 linhas da fonte, mais longe que a maioria das outras, e um peso errado custa mais que peso nenhum. Na falha 1–122, a mesma heurística não prejudica.
-- **A lógica paraconsistente não melhorou o acerto** nesta configuração. Ela fica igual à roleta ou um pouco abaixo. É coerente com o @sec-formiga-paraconsistente: com apenas 10 iterações e $\rho = 0{,}1$, a convergência já é rápida, e apressá-la não rende.
+- **A heurística depende da falha.** Preferir chaves perto da fonte (@eq-re-heuristica) é razoável, pois transfere mais carga de uma vez, e na falha 1–122 não prejudica. Na 1–91, piora o resultado: as duas soluções ótimas abrem a chave 20–48, a 15 linhas da fonte, mais longe que a maioria das outras.
+- **A lógica paraconsistente não melhorou o acerto** nesta configuração. Ela fica igual à roleta ou até dois pontos abaixo em três linhas da tabela, e 15 pontos abaixo na outra, com a heurística da proximidade. É coerente com o @sec-formiga-paraconsistente: com apenas 10 iterações e $\rho = 0{,}1$, a convergência já é rápida, e apressá-la não rende.
 
 <!-- Revisar: a tese não compara com a roleta nem com a versão sem feromônio; estes números são novos (cap12-experimento.py). -->
 
@@ -601,12 +601,13 @@ Cada par de operações a mais multiplica o trabalho por cerca de cinquenta. A b
 
 <!-- Revisar: a linha de 7 operações da tabela foi medida com capacidade 7600, em que não há solução. -->
 
-É aqui que a colônia começa a compensar. Com sete ou nove operações, várias falhas ao mesmo tempo ou uma rede de milhares de barras, a busca exaustiva deixa de caber no tempo do operador. A colônia dá uma boa resposta em um tempo que se conhece de antemão, sem garantir que seja a melhor.
+É aqui que a colônia começa a compensar. Com sete ou nove operações, várias falhas ao mesmo tempo ou uma rede de milhares de barras, a busca exaustiva pode não caber no tempo do operador. A colônia dá uma boa resposta em um tempo que se conhece de antemão, sem garantir que seja a melhor.
 
 ### O que podemos afirmar
 
 - As oito soluções da tese são válidas, e sete têm o número mínimo de operações.
 - Para uma falha por vez, nesta rede, uma busca exaustiva bem podada é mais rápida que a colônia e prova o ótimo.
+- Com menos folga, a colônia começa a compensar. No caso de cinco operações, ela chega ao mínimo em 98% das execuções, com cerca de um sexto dos cálculos da busca exaustiva.
 - O feromônio nas chaves funciona: a colônia aprende, e o ganho sobre o sorteio é grande.
 - Não medimos ganho da decisão paraconsistente sobre a roleta neste problema.
 

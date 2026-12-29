@@ -160,7 +160,7 @@ O gráfico da direita mostra o que isso faz com o problema. O vale único se que
 
 ## Restrições e penalidades
 
-### Conferir antes de comemorar
+### Conferir a viabilidade
 
 Um custo baixo só vale se a solução for **viável**. O programa lê divisões da carga e verifica os limites e o balanço, com tolerância de 0,01 MW. Damos a ele três divisões: a primeira é $(299{,}76485;\ 400{,}47236;\ 149{,}76293)$, a segunda, $(300{,}2669;\ 400;\ 149{,}7331)$, e a terceira, a da bisseção:
 
@@ -204,11 +204,11 @@ viavel: custo 8482.12 $/h
 ```
 :::
 
-A primeira divisão é a melhor solução publicada na tese, com custo 8233,85. É menor que os 8234,07 dos trabalhos com que ela se compara. Mas o gerador 2 está em 400,47 MW, e o seu máximo é 400. Os 22 centavos de vantagem vêm de 0,47 MW que a máquina não pode dar.
+A primeira divisão é a melhor solução da tese que deu origem a este livro, com custo 8233,85, menor que os 8234,07 dos trabalhos com que ela se compara. Ao conferi-la para o livro, encontramos um engano: o gerador 2 está em 400,47 MW, e o seu máximo é 400. Os 22 centavos de diferença vêm de 0,47 MW que a máquina não pode dar. A solução não é viável, e o menor custo possível é 8234,07, como veremos adiante.
 
 <!-- Revisar: a tese (seção 6.4.2) apresenta 8233,85 como melhor que os outros métodos. A causa provável está no programa: ver pendencias-tese.txt, item 67. -->
 
-Guarde a lição, que vale para qualquer otimizador: quando um resultado supera **todos** os anteriores por pouco, desconfie primeiro da restrição. O verificador deve ser um programa separado do otimizador, para não repetir o mesmo engano.
+A lição vale para qualquer otimizador: quando um resultado supera **todos** os anteriores por pouco, confira primeiro as restrições. O verificador deve ser um programa separado do otimizador, para não repetir o mesmo engano.
 
 ### Penalidade
 
@@ -567,7 +567,7 @@ A @tbl-de-comparacao põe o valor ao lado dos publicados.
 | Quase-Newton [@coelho2006] | 8234,58 | 17998,20 |
 | Estratégia evolutiva [@coelho2006] | 8234,08 | 18090,45 |
 | Híbrido dos dois [@coelho2006] | 8234,07 | 17964,88 |
-| Formiga paraconsistente (tese) | inviável | 18088,38 |
+| Formiga paraconsistente (tese) | 8233,85 (inviável) | 18088,38 |
 | Enumeração das válvulas | **8234,07** | **17960,37** |
 
 : Melhor custo encontrado, em \$/h. O da tese, no caso de treze, foi recalculado a partir das potências publicadas. {#tbl-de-comparacao}
@@ -670,7 +670,7 @@ Compare com a @eq-fp-descrenca. Lá, a descrença é alta quando a segunda opç�
 
 A forma da tese **ajuda** aqui, e a diferença não é acaso. O motivo é instrutivo. Num arquivo de 50 soluções já reunidas, as duas primeiras quase sempre empatam, $\lambda$ fica perto de zero, e a formiga segue a melhor. A regra torna a busca mais gulosa, e partidas de cem iterações têm pressa.
 
-Se é assim, outra maneira de aumentar a gula deveria funcionar também. O parâmetro $q$ faz isso, e a roleta com $q = 0{,}01$ tem custo médio de 17986,56, menor que o da regra. O ganho, portanto, é da gula, e não especificamente da lógica. Fica a dúvida que uma boa pesquisa precisa enfrentar: o método novo é melhor, ou o antigo estava mal ajustado? É a pergunta do @sec-experimentos, e do @sec-formiga-paraconsistente.
+Se é assim, outra maneira de aumentar a gula deveria funcionar também. O parâmetro $q$ faz isso, e a roleta com $q = 0{,}01$ tem custo médio de 17986,56, menor que o da regra. O ganho parece vir, portanto, da busca mais gulosa, e não especificamente da lógica. Fica uma dúvida comum a toda proposta de método: o novo é melhor, ou o anterior podia ser mais bem ajustado? É a pergunta do @sec-experimentos, e do @sec-formiga-paraconsistente.
 
 <!-- Revisar: resultados novos (cap13-experimento.py); a tese não compara com a roleta. -->
 

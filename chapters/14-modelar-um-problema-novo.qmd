@@ -262,7 +262,7 @@ A regra prática é esta: deposite na decisão que faz diferença no custo.
 - Se importa **o que vem depois do quê** (rotas), fica no par.
 - Se importa **em que lugar** cada um fica (alocar tarefas a máquinas, aulas a horários), fica no par (tarefa, máquina).
 
-Leia agora a última linha da tabela. Com 50 itens, a regra gulosa, que não aprende e faz uma só construção, **vence** a colônia, que fez 500. Sem essa comparação, teríamos festejado uma perda de 1%.
+Leia agora a última linha da tabela. Com 50 itens, a regra gulosa, que não aprende e faz uma só construção, **vence** a colônia, que fez 500. Sem essa comparação, uma perda de 1% pareceria um bom resultado.
 
 A comparação também aponta o defeito. Se a gulosa vai tão bem, a razão entre valor e peso é uma informação ótima, e a nossa colônia a usa pouco. Entre um item de razão 1,5 e outro de razão 1,2, o quadrado dá pesos 2,25 e 1,44, quase um sorteio. Com a razão elevada a 16, os pesos passam a 657 e 18. No programa anterior, com `NI` igual a 50 e esse expoente, a colônia encontra **87 ótimos em cem**, contra 21 da gulosa. O modelo estava certo; a calibração, não.
 
@@ -406,7 +406,7 @@ Se você só puder acrescentar uma coisa à sua colônia, acrescente uma busca l
 
 ## Quando não usar formigas
 
-O livro inteiro é sobre a colônia, e algumas vezes ela perdeu. Vale reunir os casos:
+O livro inteiro é sobre a colônia, mas em alguns problemas outro método foi melhor. Vale reunir os casos:
 
 | Problema | O que venceu | Por quê |
 |:-----------------|:------------------------|:--------------------------|
@@ -419,7 +419,7 @@ O livro inteiro é sobre a colônia, e algumas vezes ela perdeu. Vale reunir os 
 
 Em nenhum deles o defeito era da formiga. O problema tinha uma **estrutura** que o outro método usava, e a colônia, não. Daí a lista de perguntas, das mais baratas para as mais caras:
 
-1. **O problema tem nome?** Caminho mínimo, árvore geradora, emparelhamento e fluxo têm algoritmos exatos e rápidos. Usar uma metaheurística neles é desperdício.
+1. **O problema tem nome?** Caminho mínimo, árvore geradora, emparelhamento e fluxo têm algoritmos exatos e rápidos. Uma metaheurística dificilmente compensa neles.
 2. **É pequeno?** Calcule o número de soluções **depois** de aplicar as restrições. Às vezes, ele cabe em um segundo.
 3. **É convexo, linear ou derivável?** Há métodos clássicos com garantia. Muitos problemas combinatórios também cabem em um resolvedor de programação inteira, que informa a distância ao ótimo.
 4. **Uma busca local com reinícios resolve?** Ela tem menos parâmetros e é mais fácil de programar. É a concorrente mínima de qualquer metaheurística.
@@ -438,13 +438,13 @@ Não existe o melhor algoritmo para todos os problemas. Há um resultado formal 
 
 A tese que deu origem a este livro termina com sugestões de trabalhos futuros. Escrever o livro respondeu a parte delas, abriu outras e deixou algumas como estavam.
 
-**Quando a decisão paraconsistente ajuda?** Ela acelera a convergência. Com pouco tempo e parâmetros mal ajustados, isso melhora o resultado (@sec-formiga-paraconsistente). Contra um concorrente bem ajustado, não vimos diferença clara, e nas chaves da rede elétrica, nenhuma. No contínuo, ajudou, mas um $q$ menor ajudou mais (@sec-despacho). Falta uma teoria que diga **antes** do teste em que caso estamos.
+**Quando a decisão paraconsistente ajuda?** Ela acelera a convergência. Com pouco tempo e evaporação lenta, isso melhora o resultado, e por boa margem (@sec-formiga-paraconsistente). Contra um concorrente bem ajustado, não vimos diferença clara. Nas chaves da rede elétrica, não medimos ganho (@sec-restabelecimento). No contínuo, ela ajudou, e um $q$ menor ajudou mais (@sec-despacho). Falta uma teoria que diga **antes** do teste em que caso estamos.
 
 **E com busca local?** A tese não a usou, nem os nossos testes do híbrido. As tabelas deste capítulo mostram que ela muda a ordem dos métodos. É a experiência mais urgente.
 
 **Para que servem os outros estados?** A crença fixa em 1 deixa dez dos doze estados do quadrado sem uso. Uma formiga que recebesse evidências de duas fontes, o feromônio e a heurística, poderia de fato encontrar uma **contradição**, e reagir a ela de outro modo que não o sorteio.
 
-**Quem ajusta os parâmetros?** O híbrido tem um parâmetro a mais, $\delta$. Ferramentas de configuração automática, como o irace [@lopezibanez2016], fazem esse trabalho com método. Comparar dois algoritmos ajustados pelo mesmo procedimento e com o mesmo orçamento é hoje o mínimo que se espera.
+**Quem ajusta os parâmetros?** O híbrido tem um parâmetro a mais, $\delta$. Ferramentas de configuração automática, como o irace [@lopezibanez2016], fazem esse trabalho com método. Comparar dois algoritmos ajustados pelo mesmo procedimento e com o mesmo orçamento é hoje a prática recomendada.
 
 **A colônia pode aprender entre um problema e outro?** A nossa esquece tudo quando a execução termina. Trabalhos recentes treinam uma rede neural em muitas instâncias para que ela produza a heurística $\eta$, e deixam às formigas a busca em cada caso [@ye2023].
 
@@ -452,7 +452,7 @@ A tese que deu origem a este livro termina com sugestões de trabalhos futuros. 
 
 ### Para levar
 
-Uma formiga sozinha quase não decide nada. O que a colônia sabe está escrito no chão, foi escrito por muitas e se apaga se ninguém o confirma. É uma boa imagem para o trabalho científico, e foi assim que tratamos os resultados deste livro: refizemos as contas, seguimos as trilhas que se confirmaram e deixamos evaporar as outras.
+Uma formiga sozinha quase não decide nada. O que a colônia sabe está escrito no chão, foi escrito por muitas e se apaga se ninguém o confirma. É uma boa imagem para o trabalho científico, e foi assim que tratamos os resultados deste livro, a começar pelos nossos: refizemos as contas, seguimos as trilhas que se confirmaram e deixamos evaporar as outras.
 
 Escolha um problema seu. Responda às seis perguntas. Escreva as quatro funções. E, antes de acreditar no resultado, procure com que compará-lo.
 
