@@ -2,7 +2,9 @@
 """Experimentos do capítulo 11: 40 instâncias de 100 cidades sorteadas (1 a 10: treino; 11 a 40: teste).
 Uso: python3 cap11-experimento.py [eil76.tsp]
 Grava cap11-dados.json, conservando os dados do artigo ("artigo") e a replicação ("replica"): esta usa o
-programa em C com 4 tentativas de 500 iterações, rho 0,02, sementes 1 a 30 e delta 0,6 (ch150) ou 5 (a280).
+programa em C com 4 tentativas de 500 iterações, rho 0,02, sementes 1 a 30 e delta 0,6 (ch150), 5 (a280) ou 9 (pcb442).
+"replica_java" traz a pcb442 no ParaAnts original, e "replica_5x400", a pcb442 em C com 5 tentativas de 400 iterações.
+Também conserva "defeito": a a280 com e sem a divisão por zero (em C, compile com -DDIVZERO; em Java, o ParaAnts original).
 Leva cerca de seis minutos em seis núcleos. As curvas de convergência pedem a eil76, da TSPLIB."""
 import json, os, random, statistics as st, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor

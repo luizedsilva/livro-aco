@@ -2,6 +2,8 @@
    no formato da TSPLIB (EUC_2D, distancias arredondadas). Segue o ParaAnts: uma formiga por
    cidade, 20 cidades candidatas, reforco da melhor rota desde o inicio, sem busca local.
    Limites do feromonio como em Stutzle e Hoos, com p = 0,05. alfa = 1 e beta = 2.
+   Compilado com -DDIVZERO, repete o defeito do ParaAnts quando duas cidades coincidem (a280): 1/d da infinito, e
+   a roleta devolve sempre a ultima candidata, mesmo ja visitada; o roteiro pode repetir uma cidade e pular outra.
    uso: cap11 arquivo semente delta tentativas iteracoes rho [medidas]   (delta 0 = MAX-MIN) */
 #include <stdio.h>
 #include <stdlib.h>
@@ -9,6 +11,11 @@
 #include <math.h>
 #define NMAX 460
 #define C 20
+#ifdef DIVZERO
+#define ZERO 0.0
+#else
+#define ZERO .1
+#endif
 static int n, d[NMAX][NMAX], cand[NMAX][NMAX], rota[NMAX][NMAX], comp[NMAX], melhorrota[NMAX], melhor = 1 << 30;
 static double x[NMAX], y[NMAX], tau[NMAX][NMAX], eta[NMAX][NMAX], total[NMAX][NMAX], taumax, taumin, limiar;
 static long diretas, escolhas;
@@ -22,7 +29,7 @@ static void le(char *arq) {
     while (fgets(l, 200, f) && !strstr(l, "NODE_COORD_SECTION"));
     while (fgets(l, 200, f) && sscanf(l, "%d %lf %lf", &i, &x[n], &y[n]) == 3) n++;
     fclose(f);
-    for (i = 0; i < n; i++) for (j = 0; j < n; j++) { d[i][j] = (int) (hypot(x[i] - x[j], y[i] - y[j]) + .5); eta[i][j] = 1 / pow(d[i][j] ? d[i][j] : .1, 2); }
+    for (i = 0; i < n; i++) for (j = 0; j < n; j++) { d[i][j] = (int) (hypot(x[i] - x[j], y[i] - y[j]) + .5); eta[i][j] = 1 / pow(d[i][j] ? d[i][j] : ZERO, 2); }
     for (i = 0; i < n; i++) { k = 0; for (j = 0; j < n; j++) if (j != i) cand[i][k++] = j; atual = i; qsort(cand[i], n - 1, sizeof(int), porperto); }
 }
 static int comprimento(int r[]) { int i, c = 0; for (i = 0; i < n; i++) c += d[r[i]][r[(i + 1) % n]]; return c; }
@@ -34,6 +41,7 @@ static int escolhe(int i, char v[]) {
     if (q == 1) return a;
     escolhas++;
     if (limiar > 0 && x1 > y1 && (z - y1) / (x1 - y1) <= limiar) { diretas++; return a; }
+    if (isinf(soma)) return cand[i][C - 1];
     r = sorteio() * soma;
     for (k = 0; k < q - 1; k++) if ((r -= total[i][viz[k]]) < 0) break;
     return viz[k];

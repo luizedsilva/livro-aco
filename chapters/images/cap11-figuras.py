@@ -70,7 +70,7 @@ axs[2].legend(frameon=False, fontsize=9)
 salva(fig, "fp-convergencia.png")
 
 # 4. As quatro instâncias do artigo
-OT = {"ch150": 6528, "tsp225": 3919, "a280": 2579, "pcb442": 50778}
+OT = {"ch150": 6528, "tsp225": 3916, "a280": 2579, "pcb442": 50778}
 fig, axs = plt.subplots(1, 4, figsize=(10.6, 3.4), sharey=True, gridspec_kw={"wspace": .1})
 for ax, (i, d) in zip(axs, D["artigo"].items()):
     g = lambda L: (100 * (st.mean(L) / OT[i] - 1), 100 * 1.96 * st.stdev(L) / len(L) ** .5 / OT[i])

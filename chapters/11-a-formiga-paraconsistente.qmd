@@ -537,12 +537,12 @@ A tese comparou os dois algoritmos na `tsp225`, com cinco execuções de cada. A
 
 Outro estudo dos autores, com Tiago Silveira e Humberto Brandão, ampliou a comparação para quatro instâncias e **trinta** execuções de cada algoritmo, com quatro tentativas de 500 iterações, $\rho = 0{,}02$ e sem busca local. A @tbl-fp-artigo resume os dados.
 
-<!-- Revisar: referência de publicação do manuscrito "Lógica Paraconsistente Aplicada na Otimização por Colônia de Formigas" (Silva, Lambert Torres, Silveira e Oliveira); e o ótimo da tsp225: 3919 é o valor do manuscrito, conferir na TSPLIB. -->
+<!-- Revisar: referência de publicação do manuscrito "Lógica Paraconsistente Aplicada na Otimização por Colônia de Formigas" (Silva, Lambert Torres, Silveira e Oliveira). -->
 
 | Instância | Ótimo | MAX-MIN | Híbrido | Diferença | Valor-p |
 |:-------|----:|---------:|---------:|------:|-----:|
 | ch150 | 6528 | 6602,8 (54,9) | 6591,5 (30,4) | −0,2% | 0,36 |
-| tsp225 | 3919 | 4013,9 (48,0) | 4012,1 (47,5) | −0,05% | 0,88 |
+| tsp225 | 3916 | 4013,9 (48,0) | 4012,1 (47,5) | −0,05% | 0,88 |
 | a280 | 2579 | 2695,7 (33,5) | 2642,8 (28,9) | −2,0% | < 0,001 |
 | pcb442 | 50778 | 53671,7 (618,4) | 53290,1 (598,7) | −0,7% | 0,02 |
 
@@ -550,26 +550,46 @@ Outro estudo dos autores, com Tiago Silveira e Humberto Brandão, ampliou a comp
 
 Nas duas menores, nada se conclui. Nas duas maiores, o híbrido foi melhor. Antes de aceitar, apliquemos o roteiro do @sec-experimentos. A segunda pergunta incomoda: **os dois foram ajustados com o mesmo cuidado?** O $\delta$ do híbrido foi escolhido em cada instância, entre nove valores, e a tabela traz o melhor deles. O MAX-MIN não teve escolha nenhuma.
 
-Os dados completos respondem a parte da dúvida. A @fig-fp-artigo mostra os nove valores. Na `a280` e na `pcb442`, **todos** ficam abaixo do MAX-MIN, e a vantagem não vem da escolha de $\delta$. Nas outras duas, os pontos se espalham em torno da linha do MAX-MIN, e escolher o menor deles só aproveita o acaso.
+Os dados completos respondem a parte da dúvida. A @fig-fp-artigo mostra os nove valores. Na `a280` e na `pcb442`, **todos** ficam abaixo do MAX-MIN, e a vantagem não vem da escolha de $\delta$. Nas outras duas, os pontos se espalham em torno da linha do MAX-MIN, e escolher o menor deles só aproveita o acaso. Comparados entre si, os nove valores não diferem em nenhuma das quatro instâncias (valor-p de 0,29 a 0,92).
 
 ![Os nove valores de δ testados em cada instância. As barras e a faixa são intervalos de 95% para a média de 30 execuções.](images/fp-artigo.png){#fig-fp-artigo width=100% fig-alt="Quatro painéis com a distância percentual ao ótimo. Em ch150 e tsp225, os pontos ficam em torno da linha do MAX-MIN. Em a280, todos ficam perto de 2,6 por cento, contra 4,5 do MAX-MIN. Em pcb442, todos ficam um pouco abaixo da linha."}
 
 ### Refazer para conferir
 
-Um resultado merece mais confiança se outra pessoa o repete com outro programa. Escrevemos em C um segundo programa, a partir da descrição do estudo, e refizemos duas instâncias, com 30 execuções de cada algoritmo:
+Um resultado merece mais confiança se outra pessoa o repete com outro programa. Escrevemos em C um segundo programa, a partir da descrição do estudo, e refizemos três instâncias, com 30 execuções de cada algoritmo:
 
 | Instância | MAX-MIN, estudo | MAX-MIN, novo | Híbrido, estudo | Híbrido, novo |
 |:-------|------:|------:|------:|------:|
 | ch150 | 6602,8 | 6585,1 | 6591,5 | 6603,0 |
 | a280 | 2695,7 | 2646,7 | 2642,8 | 2636,6 |
+| pcb442 | 53671,7 | 53258,0 | 53290,1 | 53107,9 |
 
 : As médias do estudo e as do segundo programa. {#tbl-fp-replica}
 
 Na `ch150`, a ordem se inverteu, também sem significância (valor-p 0,06). Na `a280`, o híbrido repetiu o resultado, mas o MAX-MIN saiu **bem melhor** que no estudo, e a diferença entre os dois caiu de 53 para 10, com valor-p 0,17. A vantagem do híbrido na `a280` **não se repetiu**.
 
-<!-- Revisar: descobrir o que difere entre o MAX-MIN do ParaAnts (Java) e o do segundo programa (cap11-experimento.c). A pcb442 não foi refeita. -->
+A da `pcb442` também não. O híbrido ficou à frente por 0,3%, com valor-p 0,41. No programa original do estudo, em Java, que executamos outras 30 vezes para cada algoritmo, ele ficou à frente por 0,1%, com valor-p 0,61. Isso não prova que os dois sejam iguais: juntas, as 120 execuções ainda admitem uma vantagem de até 0,6% para o híbrido, ou de 0,2% para o MAX-MIN.
 
-Não sabemos ainda o que separa os dois programas. A ordem em que se atualizam o feromônio e a tabela de atrações, nossa primeira suspeita, não explica a diferença. Detalhes que um artigo não conta podem pesar tanto quanto a ideia que se quer testar. É mais um motivo para publicar o código junto com os números.
+### A cidade repetida
+
+O que separa os dois programas? A resposta estava nos dados. Na `a280`, as cidades 171 e 172 ocupam **o mesmo ponto**. A distância entre elas é zero, e a atração, $1/d$, é uma divisão por zero.
+
+Em Java, essa conta não interrompe o programa: dá **infinito**. Na roleta, a soma das atrações também vira infinito, a soma parcial nunca ultrapassa o número sorteado, e a escolha cai sempre na última das 20 cidades candidatas, mesmo que ela já tenha sido visitada. A formiga dá um salto inútil, e o roteiro pode repetir uma cidade e esquecer outra. Quando repetimos o experimento com o programa original, isso aconteceu em 59% dos roteiros do MAX-MIN.
+
+O híbrido quase não sofre. Com a melhor atração infinita, a descrença é $\lambda = 0$, o diagnóstico é V, e a formiga segue direto para a cidade vizinha, que é a escolha certa. A lógica paraconsistente não achou rotas melhores: ela **desviou do defeito**.
+
+Para confirmar, executamos o programa original, só com essa divisão corrigida, e pusemos o mesmo defeito no nosso, com 15 execuções de cada versão nova:
+
+| MAX-MIN na a280 | com o defeito | sem o defeito |
+|:-------|------:|------:|
+| Programa do estudo, em Java | 2693,8 | 2635,7 |
+| Segundo programa, em C | 2684,7 | 2646,7 |
+
+: Média do MAX-MIN com e sem a divisão por zero. A média publicada no estudo é 2695,7. {#tbl-fp-defeito}
+
+Corrigido, o MAX-MIN do estudo empata com o híbrido do mesmo programa, que dá 2634,1 (valor-p 0,86). A vantagem de 2% na `a280` era um erro de programação. A `pcb442` não tem cidades repetidas, e o defeito não explica os números dela. Voltaremos a eles na próxima seção.
+
+Ficam três lições. Um valor-p pequeno diz que a diferença não é acaso, mas não diz **de onde** ela vem. Um resultado que aparece em uma só instância pede que se olhe a instância. E todo programa de otimização deve conferir se a solução é válida, no fim de cada execução: um teste de cidade repetida teria mostrado o defeito no primeiro dia.
 
 ### Quando o tempo é curto
 
@@ -588,6 +608,19 @@ A vantagem de convergir cedo deve depender, então, do **orçamento**, e isso se
 : O híbrido comparado ao MAX-MIN em 30 instâncias, com ρ = 0,02. O valor-p, do teste pareado, é o de 500 iterações. {#tbl-fp-orcamento}
 
 Com pouco tempo, a vantagem é enorme e não falha em nenhuma instância. Com tempo suficiente, ela **desaparece**, e com $\delta$ grande o híbrido fica até um pouco pior.
+
+A `pcb442` mostra como a fronteira é estreita. Repartimos as mesmas 2000 iterações de outro modo, em cinco tentativas de 400, e não em quatro de 500, com 30 execuções de cada algoritmo:
+
+| pcb442 | MAX-MIN | Híbrido, $\delta = 9$ | Diferença | Valor-p |
+|:-------|------:|------:|------:|------:|
+| 4 tentativas de 500 | 53258,0 | 53107,9 | −0,3% | 0,41 |
+| 5 tentativas de 400 | 54057,4 | 53067,4 | −1,8% | < 0,001 |
+
+: Médias do segundo programa na `pcb442`, com o mesmo total de iterações. {#tbl-fp-reparte}
+
+O híbrido, que ajusta o relógio à duração da tentativa, não sentiu a mudança. O MAX-MIN perdeu 1,5%. Um detalhe do protocolo decide, sozinho, se há ou não vantagem.
+
+O híbrido do estudo é compatível com as duas linhas. O MAX-MIN, não: a média de 53671,7 cai entre elas e difere de ambas (valor-p de 0,02 nos dois casos). Nenhuma das configurações a reproduz, e **não sabemos** o que a separa das nossas.
 
 O programa a seguir repete a comparação em 20 cidades, onde cabe no navegador. A entrada traz o número de execuções e o de iterações:
 
@@ -656,7 +689,7 @@ Para uma comparação justa, demos a cada algoritmo o seu melhor ajuste, escolhi
 ### O que podemos afirmar
 
 - A formiga paraconsistente **acelera a convergência** do MAX-MIN. Com $\rho = 0{,}02$ e 100 iterações, o ganho apareceu em todas as instâncias.
-- Com $\rho$ pequeno e poucas iterações para o tamanho do problema, ela produz **rotas melhores**.
+- Com $\rho$ pequeno e poucas iterações para o tamanho do problema, ela produz **rotas melhores**. Foi o caso da `pcb442` com tentativas de 400 iterações.
 - Com tempo de sobra, ou com $\rho$ ajustado para o tempo disponível, **não vimos vantagem** na qualidade.
 - Nas nossas instâncias e com $\rho$ entre 0,02 e 0,1, ela foi **menos sensível** à escolha de $\rho$. É útil quando não se pode ajustar.
 
