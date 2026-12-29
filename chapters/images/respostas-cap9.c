@@ -26,10 +26,10 @@ int supremo(int x, int y) {
     }
     return -1;                   /* nao existe: nao e reticulado */
 }
-int nega(int mu) {               /* troca V e F; I e P nao mudam */
+int nega(int mu) {               /* troca V e F, I e P */
     if (mu == V) return F;
     if (mu == F) return V;
-    return mu;
+    return mu == I ? P : I;
 }
 
 /* p com anotacao mu, se a interpretacao de p for ip */
@@ -45,7 +45,7 @@ int main(void) { int a, b, c, d, e, f; long casos = 0, falhas = 0, m1 = 0, m2 = 
     puts("4:"); for (a = P; a <= V; a++) { for (b = P; b <= V; b++) printf(" %c", nome[infimo(a, b)]); puts(""); }
     printf("5: pV %d pF %d pI %d pP %d ~pV %d ~pI %d\n", vale(F, V), vale(F, F), vale(F, I), vale(F, P), valenao(F, V), valenao(F, I));
     for (a = 0; a <= 10; a++) for (b = 0; b <= 10; b++) for (c = 0; c <= 10; c++) for (d = 0; d <= 10; d++) {
-        m1 += mx(b, d) != mx(b, d) || mn(a, c) != mn(a, c); m2 += 10 - mn(a, c) != mx(10 - a, 10 - c) || 10 - mx(b, d) != mn(10 - b, 10 - d);
+        { int n[2] = { mx(b, d), mn(a, c) }, u[2] = { b, a }, w[2] = { d, c }; m1 += n[0] != mx(u[0], w[0]) || n[1] != mn(u[1], w[1]); } m2 += 10 - mn(a, c) != mx(10 - a, 10 - c) || 10 - mx(b, d) != mn(10 - b, 10 - d);
         for (e = 0; e <= 10; e++) for (f = 0; f <= 10; f++) { casos++; falhas += mn(a, mx(c, e)) != mx(mn(a, c), mn(a, e)) || mx(b, mn(d, f)) != mn(mx(b, d), mx(b, f)); } }
-    printf("7: De Morgan com complemento, falhas %ld\n10: %ld casos, %ld falhas\n", m2, casos, falhas);
+    printf("7: De Morgan com 1 - grau, falhas %ld; com a troca, %ld\n10: %ld casos, %ld falhas\n", m2, m1, casos, falhas);
     { double x; int n = 0; for (x = 0; x <= 1; x += 0.1) n++; printf("   laco double de 0 a 1 passo 0.1: %d voltas\n", n); } return 0; }

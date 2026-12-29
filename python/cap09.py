@@ -24,8 +24,8 @@ def supremo(x, y):
 
 
 def nega(mu):
-    """Troca V e F; I e P não mudam."""
-    return {V: F, F: V}.get(mu, mu)
+    """Troca V e F, I e P."""
+    return {V: F, F: V, I: P, P: I}[mu]
 
 
 def vale(ip, mu):
@@ -80,7 +80,7 @@ class Par(NamedTuple):
 
 
 def nao(p):
-    return Par(p.la, p.mu)
+    return Par(1 - p.mu, 1 - p.la)
 
 
 def e(p, q):

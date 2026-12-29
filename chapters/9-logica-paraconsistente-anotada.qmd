@@ -133,11 +133,11 @@ Leia $p_\mu$ como "a informação sobre $p$ é **ao menos** $\mu$". Se $I(p) = \
 
 ### A negação
 
-A negação de uma fórmula anotada age sobre a anotação: quem tem evidência a favor de $p$ tem evidência contra $\neg p$. Assim,
+A negação de uma fórmula anotada age sobre a anotação e a leva ao estado **oposto** no losango. Seguimos a definição de Martins [@martins2003], a mesma da tese que deu origem a este livro:
 $$
-\neg V = F, \qquad \neg F = V, \qquad \neg \top = \top, \qquad \neg \bot = \bot,
+\neg V = F, \qquad \neg F = V, \qquad \neg \top = \bot, \qquad \neg \bot = \top,
 $$
-e $\neg p_\mu$ vale quando $p_{\neg\mu}$ vale. Em particular, $\neg p_V$ é o mesmo que $p_F$. As duas últimas igualdades dizem algo sensato: se os sensores se contradizem sobre $p$, contradizem-se também sobre $\neg p$; e, se nada se sabe sobre $p$, nada se sabe sobre $\neg p$.
+e $\neg p_\mu$ vale quando $p_{\neg\mu}$ vale. Em particular, $\neg p_V$ é o mesmo que $p_F$. As duas últimas igualdades mostram que se nega o estado inteiro, e não só o lado para que ele pende: o contrário do excesso de informação é a falta dela. Outros autores negam só o lado, como veremos no fim do capítulo.
 
 Essa regra vale para as fórmulas atômicas. Diante de uma fórmula composta, a negação é a clássica: $\neg(A \wedge B)$ vale quando $A \wedge B$ não vale.
 
@@ -153,10 +153,10 @@ A interpretação em que $I(p) = \top$ e $I(q) = \bot$ é paraconsistente: $p_V$
 Vamos repetir o teste do capítulo anterior. Estas funções calculam a valoração de $p_\mu$ e da sua negação:
 
 ```{.c #an-valor}
-int nega(int mu) {               /* troca V e F; I e P nao mudam */
+int nega(int mu) {               /* troca V e F, I e P */
     if (mu == V) return F;
     if (mu == F) return V;
-    return mu;
+    return mu == I ? P : I;
 }
 
 /* p com anotacao mu, se a interpretacao de p for ip */
@@ -280,12 +280,12 @@ A figura tem duas direções. Para cima, cresce a **informação**, a soma dos d
 
 ### Negação
 
-Negar uma proposição é trocar os papéis das evidências:
+Para negar uma proposição, Martins desconta da unidade cada um dos graus [@martins2003]:
 $$
-\neg(\mu; \lambda) = (\lambda; \mu).
+\neg(\mu; \lambda) = (1 - \mu;\ 1 - \lambda).
 $$ {#eq-an-negacao}
 
-O que era a favor passa a ser contra. Nos extremos, a regra dá exatamente a negação das quatro anotações: V e F trocam de lugar, $\top$ e $\bot$ ficam onde estão.
+A crença em $\neg p$ é o que faltava à crença em $p$, e o mesmo vale para a descrença. Se $p$ tem $(0{,}6; 0{,}2)$, $\neg p$ tem $(0{,}4; 0{,}8)$: o que pendia para V passa a pender para F. Nos extremos, a regra dá exatamente a negação das quatro anotações: V e F trocam de lugar, e $\top$ e $\bot$ também.
 
 ### Conjunção e disjunção
 
@@ -323,7 +323,7 @@ Par par(double mu, double la) {
     return r;
 }
 
-Par nao(Par p) { return par(p.la, p.mu); }
+Par nao(Par p) { return par(1 - p.mu, 1 - p.la); }
 
 Par e(Par p, Par q) {
     return par(menor(p.mu, q.mu), maior(p.la, q.la));
@@ -373,13 +373,15 @@ mesa, pela distancia   (0.2; 0.8)
 mesa, reunidas         (0.9; 0.8)
 peca na garra          (0.7; 0.1)
 
-nao mesa               (0.8; 0.9)
+nao mesa               (0.1; 0.2)
 mesa e peca            (0.7; 0.8)
 mesa ou peca           (0.9; 0.1)
 ```
 :::
 
 A conjunção herdou o problema da mesa: $(0{,}7; 0{,}8)$ tem evidência alta dos dois lados. O robô não deve soltar a peça, e sabe por quê: não é que falte a mesa, é que as fontes discordam. A disjunção, por sua vez, está bem apoiada pela câmera e pela garra.
+
+Já a negação da mesa, $(0{,}1; 0{,}2)$, tem pouca evidência dos dois lados: o conflito virou falta de informação. Por isso, quem quer saber se as fontes discordam deve examinar $p$, e não $\neg p$.
 
 ### De volta à lógica clássica
 
@@ -418,8 +420,8 @@ A saída do programa:
  e  V F I P      ou  V F I P      nao
  V  V F I P       V  V V V V       V F
  F  F F F F       F  V F I P       F V
- I  I F I F       I  V I I V       I I
- P  P F F P       P  V P V P       P P
+ I  I F I F       I  V I I V       I P
+ P  P F F P       P  V P V P       P I
 ```
 :::
 
@@ -429,14 +431,14 @@ O resto da tabela tem uma surpresa: I e P dá F. Uma proposição contraditória
 
 ### Outra negação {#sec-an-outra-negacao}
 
-Há outra negação em uso, que toma o complemento de cada grau. É a de Martins [@martins2003], adotada também na tese que deu origem a este livro:
+Há outra negação em uso, que apenas troca os papéis das duas evidências. É a de Da Silva Filho [@silvafilho1999]:
 $$
-\mathord{\sim}(\mu; \lambda) = (1 - \mu;\ 1 - \lambda).
-$$ {#eq-an-complemento}
+\mathord{\sim}(\mu; \lambda) = (\lambda; \mu).
+$$ {#eq-an-troca}
 
-Quando $\mu + \lambda = 1$, isto é, quando a informação é consistente e completa, as duas negações coincidem: $(0{,}9; 0{,}1)$ vira $(0{,}1; 0{,}9)$ pelas duas. Fora daí, divergem. O complemento leva $\top$ a $\bot$: se os sensores se contradizem sobre $p$, nada se saberia sobre a negação de $p$. Como a troca preserva a quantidade de informação, é a @eq-an-negacao que adotamos. A formiga dos próximos capítulos não nega proposições, e a escolha não altera os algoritmos.
+Quando $\mu + \lambda = 1$, isto é, quando a informação é consistente e completa, as duas negações coincidem: $(0{,}9; 0{,}1)$ vira $(0{,}1; 0{,}9)$ pelas duas. Fora daí, divergem. A troca deixa $\top$ e $\bot$ onde estão: se os sensores se contradizem sobre $p$, contradizem-se também sobre a sua negação. A de Martins leva cada um ao outro.
 
-<!-- Revisar (prof. Germano): a tese traz as duas negações; confirmar a escolha da troca. -->
+Este livro usa a de Martins, a @eq-an-negacao, porque é dela que deriva o trabalho dos próximos capítulos. Ao ler outros textos, confira qual das duas está em uso. A formiga não nega proposições, e a escolha não altera os algoritmos.
 
 Temos agora um par de números para cada proposição, mas o robô precisa de uma decisão. O par $(0{,}9; 0{,}8)$ é uma contradição ou ainda é uma verdade? E $(0{,}7; 0{,}4)$? Traçar essas fronteiras é o assunto do @sec-decisao.
 
@@ -448,7 +450,7 @@ Temos agora um par de números para cada proposição, mas o robô precisa de um
 4. Escreva a função `infimo` e monte a tabela dos dois sensores com ela. Que política de decisão ela representa?
 5. Para $I(p) = F$, diga quais destas fórmulas valem: $p_V$, $p_F$, $p_\top$, $p_\bot$, $\neg p_V$, $\neg p_\top$.
 6. Um terceiro sensor informa $(0{,}6; 0{,}3)$ sobre a mesa. Qual é o novo supremo? Reunir mais fontes pelo supremo pode diminuir o conflito? O que isso sugere sobre essa forma de reunir evidências?
-7. Mostre que $\neg(p \wedge q) = \neg p \vee \neg q$ com a @eq-an-negacao. A igualdade vale também com a @eq-an-complemento?
+7. Mostre que $\neg(p \wedge q) = \neg p \vee \neg q$ com a @eq-an-negacao. A igualdade vale também com a @eq-an-troca?
 8. Um cadastro tem $p$ = "o aluno está matriculado". Proponha fontes para $\mu$ e $\lambda$ e descreva um caso próximo de cada extremo.
 9. Num programa, alguém definiu $\lambda = 1 - \mu$ para "simplificar". Que pontos do losango restam? O que se perdeu?
 10. Verifique por programa, com graus de 0 a 1 em passos de 0,1, que $p \wedge (q \vee r) = (p \wedge q) \vee (p \wedge r)$. Use inteiros de 0 a 10 e explique por que são melhores do que `double` nesse teste.

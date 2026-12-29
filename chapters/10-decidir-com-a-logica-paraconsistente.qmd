@@ -88,6 +88,8 @@ Sobra um losango no centro, em que nada chega ao limite. Ali o ponto não está 
 
 : Os pontos notáveis do centro. {#tbl-dc-notaveis}
 
+O símbolo ¬ é o da @eq-an-negacao: negar qV, $(1; 0{,}5)$, dá $(0; 0{,}5)$, que é q¬V. Do mesmo modo, a negação de qF é q¬F.
+
 O losango se divide em oito triângulos, e com os quatro estados extremos são **doze regiões**, mostradas na @fig-dc-regioes. O nome "V → qV" se lê "verdade tendendo a quase-verdade".
 
 ![As doze regiões do quadrado unitário, com limites iguais a 0,5.](images/dc-regioes.png){#fig-dc-regioes width=70% fig-alt="Quadrado dividido em quatro triângulos nos cantos, com os estados V, F, inconsistente e paracompleto, e oito triângulos menores no centro, com as tendências."}
@@ -389,7 +391,7 @@ Nos extremos, não há centro. O especialista absoluto, com $\varepsilon = 0$, d
 1. Calcule $GC$ e $GI$ e dê o estado, com $\varepsilon = 0{,}5$, de: (a) $(0{,}8; 0{,}1)$; (b) $(0{,}3; 0{,}9)$; (c) $(0{,}6; 0{,}5)$; (d) $(0{,}2; 0{,}2)$.
 2. Escreva $\mu$ e $\lambda$ em função de $GC$ e $GI$. Que ponto tem $GC = 0{,}2$ e $GI = -0{,}4$?
 3. Demonstre os outros três casos da @eq-dc-limite.
-4. O que acontece com $GC$ e com $GI$ quando a proposição é negada pela @eq-an-negacao? E pela @eq-an-complemento? Qual das duas negações preserva o diagnóstico de conflito?
+4. O que acontece com $GC$ e com $GI$ quando a proposição é negada pela @eq-an-negacao? E pela @eq-an-troca? Qual das duas negações preserva o diagnóstico de conflito?
 5. Para o ponto $(0{,}7; 0{,}4)$, determine à mão os valores de $\varepsilon$ em que o estado é V e aqueles em que é $\top$. Confira com o terceiro programa.
 6. Generalize o exercício anterior: mostre que, se $GC > 0$, o estado é V exatamente quando $\varepsilon \leq GC$.
 7. Suponha que a crença seja sempre $\mu = 1$. Que estados podem ocorrer, para $\varepsilon$ entre 0 e 1? Escreva a condição para V em função de $\lambda$ e $\varepsilon$. Guarde a resposta: ela voltará no próximo capítulo.
