@@ -6,7 +6,15 @@ Uma formiga não conhece o caminho mais curto até a comida. Ela segue um cheiro
 
 Trata também de uma pergunta menos conhecida. Cada formiga decide com base em indícios que podem ser fracos, ou se contradizer. Como raciocinar com informações assim? A **lógica paraconsistente**, desenvolvida em boa parte no Brasil, aceita a contradição sem que o raciocínio desmorone. O livro reúne os dois assuntos em um algoritmo, a **formiga paraconsistente**, e o aplica a problemas de redes elétricas.
 
-A origem é a tese de doutorado de Luiz Eduardo da Silva, defendida em 2012 na Universidade Federal de Itajubá e orientada por Germano Lambert Torres e Luiz Eduardo Borges da Silva. O texto não é a tese. A teoria foi reescrita para quem está começando, os programas foram feitos de novo e há experimentos novos em todos os temas. Quando um resultado novo não confirma o da tese, ou quando outro método vence as formigas, o livro mostra os números e diz isso.
+O título junta as duas ideias. Um bando não tem chefe nem mapa, e os seus membros nem sempre concordam. A inteligência está em como as informações de todos se reúnem, inclusive as que se contradizem.
+
+## De onde veio {.unnumbered}
+
+A origem é a tese de doutorado de Luiz Eduardo da Silva, defendida em 2012 na Universidade Federal de Itajubá e orientada por Germano Lambert Torres e Luiz Eduardo Borges da Silva. A lógica que as formigas usam vem de um trabalho anterior, a tese de Helga Gonzaga Martins, defendida em 2003 na mesma universidade.
+
+Este texto não é a tese. A teoria foi reescrita para quem está começando, os programas foram feitos de novo e há experimentos novos em todos os temas.
+
+Refazer as contas anos depois foi a parte mais instrutiva do trabalho. Muitos resultados se confirmaram. Outros, não: encontramos enganos, alguns nossos, e problemas em que um método mais simples vence as formigas. Preferimos mostrar esses casos a escondê-los. Eles ensinam o que um livro de algoritmos raramente ensina: a desconfiar de um bom resultado, a procurar de onde ele vem e a compará-lo com o que já existia.
 
 ## Para quem é este livro {.unnumbered}
 
@@ -70,7 +78,11 @@ O livro também está disponível online, em <https://luizedsilva.github.io/livr
 ```
 :::
 
-<!-- Revisar: agradecimentos, se os autores quiserem incluí-los aqui. -->
+## Agradecimentos {.unnumbered}
+
+<!-- Revisar: rascunho só com agradecimentos ligados ao conteúdo do livro. Os autores decidem se ficam, quem falta e os agradecimentos pessoais; convém avisar as pessoas citadas. -->
+
+A Luiz Eduardo Borges da Silva, que orientou a tese com um dos autores. A Helga Gonzaga Martins, cujo trabalho deu a este a sua lógica. A Tiago Silveira e Humberto Brandão, que ampliaram conosco os experimentos do híbrido. À Universidade Federal de Itajubá, onde a pesquisa foi feita, e à Universidade Federal de Alfenas, que permitiu iniciá-la.
 
 ## Sobre a produção do livro {.unnumbered}
 
