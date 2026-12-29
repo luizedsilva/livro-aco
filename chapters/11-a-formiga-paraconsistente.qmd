@@ -535,9 +535,7 @@ mesmas cidades, os mesmos parâmetros e a mesma semente. Varie δ e troque o gr�
 
 A tese comparou os dois algoritmos na `tsp225`, com cinco execuções de cada. As médias foram 4025,6 para o MAX-MIN e 4021,6 para o híbrido. A diferença é de 0,1%, e o teste de permutação do @sec-experimentos dá valor-p **0,91**. Os cinco números não sustentam que um seja melhor.
 
-Outro estudo, de dois dos autores com Tiago Silveira e Humberto Brandão, ampliou a comparação para quatro instâncias e **trinta** execuções de cada algoritmo, com quatro tentativas de 500 iterações, $\rho = 0{,}02$ e sem busca local. A @tbl-fp-artigo resume os dados.
-
-<!-- Revisar: referência de publicação do manuscrito "Lógica Paraconsistente Aplicada na Otimização por Colônia de Formigas" (Silva, Lambert Torres, Silveira e Oliveira). -->
+Outro estudo, de dois dos autores com Tiago Silveira e Humberto Brandão, ficou em um manuscrito não publicado [@silva2010b]. Ele ampliou a comparação para quatro instâncias e **trinta** execuções de cada algoritmo, com quatro tentativas de 500 iterações, $\rho = 0{,}02$ e sem busca local. A @tbl-fp-artigo resume os dados.
 
 | Instância | Ótimo | MAX-MIN | Híbrido | Diferença | Valor-p |
 |:-------|----:|---------:|---------:|------:|-----:|
