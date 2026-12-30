@@ -5,6 +5,8 @@ Colônia de formigas e lógica paraconsistente, com códigos em C e Python.
 Livro de Luiz Eduardo da Silva, Germano Lambert Torres e Luiz Eduardo Borges da Silva, feito em Quarto a partir da tese de doutorado do primeiro autor (Universidade Federal de Itajubá, 2012).
 Os programas em C rodam na própria página; o apêndice C traz as versões em Python.
 
+**Versão online:** <https://luizedsilva.github.io/livro-aco/>
+
 ## Comandos
 
 ```bash
@@ -69,7 +71,7 @@ grep -nE "A escrever|Revisar" index.qmd chapters/*.qmd
 
 ## Publicação
 
-O workflow `.github/workflows/publish.yml` gera o HTML e publica no GitHub Pages. O Pages precisa estar com Source: GitHub Actions. Enquanto o repositório for privado, o gatilho `push` fica comentado.
+O workflow `.github/workflows/publish.yml` gera o HTML e publica no GitHub Pages a cada push na `main`. O Pages precisa estar com Source: GitHub Actions.
 
 ## Licença
 

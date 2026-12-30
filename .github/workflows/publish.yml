@@ -1,14 +1,10 @@
 name: Publish Quarto Book
 
-# Publica o livro (só o HTML) no GitHub Pages. Também pode ser disparado à mão,
-# em Actions > Publish Quarto Book > Run workflow.
-#
-# Enquanto o repositório for privado, a publicação a cada push fica desligada.
-# Para ligar: 1) torne o repositório público; 2) Settings > Pages > Source:
-# GitHub Actions; 3) descomente as duas linhas do push abaixo.
+# Publica o livro (só o HTML) no GitHub Pages a cada push na main; também pode
+# ser disparado à mão, em Actions > Publish Quarto Book > Run workflow.
 on:
-  # push:
-  #   branches: [main]
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
