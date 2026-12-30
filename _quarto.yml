@@ -50,7 +50,8 @@ book:
   cover-image-alt: "Capa do livro Inteligência de Bando: seis cidades ligadas por trilhas de feromônio, com formigas na melhor rota, e o quadrado da lógica paraconsistente"
   chapters:
     - index.qmd               # prefácio (página inicial do site)
-    - chapters/dedicatoria.qmd
+    # Fora do site e do EPUB até o texto ser escrito: depois, descomente a linha.
+    # - chapters/dedicatoria.qmd
     - part: "Otimização e heurísticas"
       chapters:
         - chapters/1-problemas-de-otimizacao.qmd
