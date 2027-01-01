@@ -102,7 +102,7 @@ podem ser calculadas uma vez, no início. Como só interessa a proporção entre
 
 ### Segundo passo: o sorteio
 
-Com o guia $i$ escolhido, a formiga sorteia cada variável $j$ de uma normal de média $\mu = s_i^j$ e desvio padrão
+Com o guia $i$ escolhido, a formiga sorteia cada variável $j$ de uma normal de média $\mu = s_i^j$ e desvio-padrão
 
 $$
 \sigma = \xi \sum_{r=1}^{k} \frac{|s_r^j - s_i^j|}{k - 1} .
@@ -380,8 +380,8 @@ $$
 
 Há dois tipos de restrição aqui, e cada um pede um tratamento.
 
-**Limites.** São os fáceis: `itera` já traz para o limite o valor que escapa. Quando o ótimo está longe da borda, isso não atrapalha. O defeito é acumular soluções exatamente sobre o limite. Uma alternativa, usada
-no @sec-despacho, é devolver o valor para dentro do intervalo a uma distância sorteada.
+**Limites.** São os fáceis: `itera` já traz para o limite o valor que escapa. Quando o ótimo está longe da borda, isso não atrapalha. O defeito é acumular soluções exatamente sobre o limite. Uma alternativa
+é devolver o valor para dentro do intervalo, a uma distância sorteada.
 
 **Igualdade.** A soma deve ser 450. A chance de três números reais sorteados somarem exatamente 450 é zero, e nenhuma formiga acertaria por acaso.
 

@@ -472,7 +472,7 @@ rho 0.90: a colonia mudou para o curto em  194
 ```
 :::
 
-Sem evaporação, a colônia não muda em 200 iterações. Com $\rho$ de 0,05 ou 0,10, muda em quase 80% das
+Sem evaporação, a colônia não muda em 200 iterações. Com $\rho$ de 0,05 ou 0,10, muda em cerca de 80% das
 execuções. Com $\rho$ de 0,50 ou mais, o resultado piora de novo, por outro motivo: o pouco feromônio do ramo
 curto some antes que alguma formiga o experimente. Esquecer pouco prende a colônia ao passado; esquecer demais
 apaga as alternativas.

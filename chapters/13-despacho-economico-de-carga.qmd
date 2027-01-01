@@ -354,7 +354,7 @@ void itera(void) {
 :::
 
 ::: {.content-visible unless-format="html:js"}
-O ACO contínuo é o do @sec-continuo: `sorteio`, `normal`, `insere`, `inicia`, `desvio`, `escolheguia` e `itera`. Mudam só os limites, que agora vêm de `g[j].min` e `g[j].max`, e o tamanho máximo, `MAXN`, que passa a 13.
+O ACO contínuo é o do @sec-continuo: `sorteio`, `normal`, `insere`, `inicia`, `desvio`, `escolheguia` e `itera`. Mudam os limites, que agora vêm de `g[j].min` e `g[j].max`; o tamanho máximo, `MAXN`, que passa a 13; e os valores iniciais, que agora são `k = 50`, `m = 10`, `q = 0.5` e `csi = 0.6`.
 :::
 
 Como a função tem muitos vales, a busca recomeça do zero várias vezes e guarda a melhor solução:

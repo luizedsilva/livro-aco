@@ -44,7 +44,7 @@ $$
 $$
 Para a formiga em $c_3$, a pior é 0,0266, e $\lambda \approx 0{,}39$. A @fig-fp-lambda mostra as duas situações.
 
-![A descrença é a posição da segunda vizinha entre a pior (0) e a melhor (1). As faixas valem para ε = 0,6.](images/fp-lambda.png){#fig-fp-lambda width=88% fig-alt="Dois segmentos de zero a um. Na cidade c4, a segunda vizinha, c1, está em 0,79, na faixa em que se sorteia. Na cidade c3, a segunda, c6, está em 0,39, na faixa em que a formiga segue direto."}
+![A descrença é a posição da segunda vizinha entre a pior (0) e a melhor (1). As faixas valem para ε = 0,6.](images/fp-lambda.png){#fig-fp-lambda width=88% fig-alt="Dois segmentos de zero a um. Na cidade c4, a segunda vizinha, c1, empatada com c6, está em 0,79, na faixa em que se sorteia. Na cidade c3, a segunda, c6, está em 0,39, na faixa em que a formiga segue direto."}
 
 ::: {.callout-warning title="A fórmula na tese"}
 No texto da tese em que o capítulo se baseia, o numerador da descrença aparece como $x - z$. Com ele, um empate entre a primeira e a segunda daria $\lambda = 0$, isto é, certeza, o contrário do que se quer. Os exemplos da tese e o programa usado nos experimentos seguem a @eq-fp-descrenca.
@@ -504,7 +504,7 @@ A saída para δ = 0,5 e 100 iterações:
 
 Com $\delta = 0{,}5$, mais da metade das decisões já é direta na iteração 10. Na 40, a distância é **zero**: as vinte formigas fazem a mesma rota. A melhor delas, 35,18, tinha aparecido até a iteração 20 e não melhora mais. O ótimo dessa instância é 34,38. As últimas sessenta iterações não serviram para nada.
 
-Agora troque $\delta$ por 5. A colônia sorteia por mais tempo, a distância só zera perto da iteração 90, e o ótimo aparece até a iteração 50. Nesse caso, a pressa custou caro. É uma execução só, e já sabemos que uma execução engana. Mas ela mostra o mecanismo: $\delta$ controla **quando** a colônia deixa de explorar.
+Agora troque $\delta$ por 5. A colônia sorteia por mais tempo, a distância só aparece zerada na linha da iteração 90, e o ótimo aparece até a iteração 50. Nesse caso, a pressa custou caro. É uma execução só, e já sabemos que uma execução engana. Mas ela mostra o mecanismo: $\delta$ controla **quando** a colônia deixa de explorar.
 
 ### Um detalhe na primeira iteração
 

@@ -50,7 +50,7 @@ O livro junta duas áreas, e cada uma já tinha a sua notação. Preferimos mant
 |:---------:|:----------------------------------------|:-----------|
 | $s_i^j$ | valor da variável $j$ na solução $i$ do arquivo | @sec-continuo |
 | $w_i$, $p_i$ | peso da solução $i$ e probabilidade de ser o guia | @eq-co-peso |
-| $\sigma$ | desvio padrão do sorteio em torno do guia | @eq-co-desvio |
+| $\sigma$ | desvio-padrão do sorteio em torno do guia | @eq-co-desvio |
 | $f'$ | função objetivo com penalidade | @eq-co-penalidade |
 | $P_i$ | potência do gerador $i$, em MW | @eq-de-custo |
 | $P_D$, $P_L$ | demanda e perdas, em MW | @eq-de-balanco |

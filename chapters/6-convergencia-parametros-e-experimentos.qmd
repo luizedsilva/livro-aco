@@ -460,7 +460,7 @@ com $\alpha = 1$, $\beta = 2$ e $\rho = 0{,}1$. Cinco execuções de cada um, na
 | Elitista | 56,98 | 57,15 | 56,53 | 57,22 | 56,98 | 56,97 |
 | MAX-MIN | 58,29 | 57,06 | 58,29 | 56,76 | 57,43 | 57,56 |
 
-: A melhor rota em cinco execuções de cada algoritmo. {#tbl-ex-cinco}
+: A melhor rota em cinco execuções de cada algoritmo. As médias foram calculadas antes do arredondamento. {#tbl-ex-cinco}
 
 A média da versão elitista é 0,59 menor. Está decidido?
 

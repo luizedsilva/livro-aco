@@ -63,7 +63,9 @@ for F, nome in enumerate(("esfera", "Rastrigin", "Rosenbrock")):
         print("%-11s n=%-3d" % (nome, n), "  ".join("%s mediana %.2g certos %d" % ("acaso" if m == 0 else f"q={qq}", st.median(v), sum(x < 1e-4 for x in v)) for m, qq in ((0, 0), (1, .0001), (1, .1), (1, .5)) for v in [[R[F, n, m, qq, s] for s in range(1, 31)]]))
 
 plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 10, "axes.spines.top": False, "axes.spines.right": False})
-def grava(fig, nome): fig.savefig(os.path.join(AQUI, nome), dpi=220, bbox_inches="tight", facecolor="white"); plt.close(fig)
+def grava(fig, nome):
+    for ax in fig.axes: ax.yaxis.set_major_formatter(lambda x, _: f"{x:g}".replace(".", ","))   # vírgula decimal
+    fig.savefig(os.path.join(AQUI, nome), dpi=220, bbox_inches="tight", facecolor="white"); plt.close(fig)
 f = lambda x: .15 * (x - 6.5) ** 2 + 1.5 * (1 - math.cos(2.4 * (x - 6.5))); X = [i / 100 for i in range(1001)]
 fig, axs = plt.subplots(2, 3, figsize=(10, 4.3), sharex=True, height_ratios=[1.5, 1])
 for c, t in enumerate((0, 10, 20)):

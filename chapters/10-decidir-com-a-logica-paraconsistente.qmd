@@ -13,7 +13,7 @@ O robô do @sec-anotada terminou com duas proposições nas mãos. "A mesa está
 
 A primeira proposição parece um caso de conflito. A segunda parece mais verdadeira do que falsa, mas não é uma certeza. Onde ficam as fronteiras? E quem as traça? Um robô que monta brinquedos pode soltar a peça com pouca evidência. Um que opera um disjuntor, não.
 
-Este capítulo constrói a função que toma essa decisão, `diagnostico`. É a mesma função que a formiga do @sec-formiga-paraconsistente chamará a cada passo.
+Este capítulo constrói a função que toma essa decisão, `diagnostico`. A formiga do @sec-formiga-paraconsistente decidirá a cada passo com um caso particular dela.
 
 ## O quadrado unitário
 
@@ -60,7 +60,7 @@ $$
 |GC| + |GI| \leq 1 .
 $$ {#eq-dc-limite}
 
-Vejamos o caso em que os dois são positivos. Então $|GC| + |GI| = (\mu - \lambda) + (\mu + \lambda - 1) = 2\mu - 1$, que não passa de 1, pois $\mu \leq 1$. Os outros três casos são parecidos e dão $1 - 2\mu$, $2\lambda - 1$ e $1 - 2\lambda$. A desigualdade parece um detalhe, mas é ela que garantirá, logo adiante, que o diagnóstico nunca fique dividido entre dois estados.
+Vejamos o caso em que os dois são positivos. Então $|GC| + |GI| = (\mu - \lambda) + (\mu + \lambda - 1) = 2\mu - 1$, que não passa de 1, pois $\mu \leq 1$. Os outros três casos são parecidos e dão $1 - 2\mu$, $2\lambda - 1$ e $1 - 2\lambda$. A desigualdade parece um detalhe, mas é ela que garantirá, logo adiante, que o diagnóstico só possa ficar dividido entre dois estados em alguns pontos de fronteira.
 
 ## O algoritmo de diagnóstico
 
@@ -258,7 +258,9 @@ Dado $\varepsilon$ entre 0 e 1, uma proposição está no estado:
 Se nenhuma condição vale, o ponto está em uma das oito regiões centrais: domina a certeza se $\dfrac{|GC|}{\varepsilon} > \dfrac{|GI|}{1 - \varepsilon}$, e a incerteza em caso contrário.
 :::
 
-O limite da certeza é $\varepsilon$, e o da incerteza é $1 - \varepsilon$. Quando um cresce, o outro diminui. Como a soma dos dois é 1, a @eq-dc-limite continua a garantir que os estados não se sobreponham.
+O limite da certeza é $\varepsilon$, e o da incerteza é $1 - \varepsilon$. Quando um cresce, o outro diminui. Como a soma dos dois é 1, a @eq-dc-limite continua a garantir que, com $0 < \varepsilon < 1$, dois estados só se encontrem em quatro pontos de fronteira, em que $|GC| = \varepsilon$ e $|GI| = 1 - \varepsilon$. Neles, a ordem dos testes desempata, como antes, em favor de V e F.
+
+Nos valores extremos de $\varepsilon$, um dos limites é zero, e o encontro é maior. Com $\varepsilon = 0$, todo ponto com $GC = 0$ cumpre as condições de V e de F, e o programa, que testa V primeiro, responde V. Com $\varepsilon = 1$, todo ponto com $GI = 0$ cumpre as de $\top$ e de $\bot$, e a resposta é $\top$, salvo nos cantos V e F.
 
 A comparação da região central mede cada grau em relação **ao seu próprio limite**. No programa, ela aparece multiplicada, `|gc| * (1 - eps) > |gi| * eps`, para não dividir por zero quando $\varepsilon$ é 0 ou 1.
 

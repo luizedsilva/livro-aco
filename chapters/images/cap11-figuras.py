@@ -26,7 +26,7 @@ def limpa(ax):
 
 # 1. A posição da segunda vizinha entre a pior e a melhor
 fig, axs = plt.subplots(2, 1, figsize=(8, 3.3), gridspec_kw={"hspace": .75})
-for ax, c, a in ((axs[0], "na cidade c4", {"c3": .0490, "c1": .0409, "c6": .0377, "c2": .0098, "c5": .0100}),
+for ax, c, a in ((axs[0], "na cidade c4", {"c3": .0490, "c1": .0409, "c6": .0409, "c2": .0098, "c5": .0100}),
                  (axs[1], "na cidade c3", {"c1": .0980, "c6": .0544, "c4": .0490, "c5": .0313, "c2": .0266})):
     y, x = min(a.values()), max(a.values()); z = sorted(a.values())[-2]
     la = (z - y) / (x - y)
@@ -35,8 +35,8 @@ for ax, c, a in ((axs[0], "na cidade c4", {"c3": .0490, "c1": .0409, "c6": .0377
     for n, t in a.items():
         p = (t - y) / (x - y); q = t in (y, z, x)
         ax.scatter(p, 0, s=70 if q else 32, color=VERM if t == z else (AZUL if q else CINZA), zorder=5, clip_on=False)
-        if q:
-            ax.text(p, .42, n, ha="center", weight="bold", color=TINTA)
+        if q and n == min(m for m in a if a[m] == t):   # empate: um rótulo só
+            ax.text(p, .42, " e ".join(sorted(m for m in a if a[m] == t)), ha="center", weight="bold", color=TINTA)
     ax.text(-.03, .42, "pior", ha="right", color=TINTA, fontsize=9); ax.text(1.03, .42, "melhor", ha="left", color=TINTA, fontsize=9)
     ax.text(la, -.75, f"λ = {v(la, 2)}", ha="center", color=VERM, weight="bold", fontsize=9.5)
     ax.text(.2, 1.12, "segue direto", ha="center", color=VERDE, fontsize=9); ax.text(.7, 1.12, "sorteia", ha="center", color="#8a5f12", fontsize=9)

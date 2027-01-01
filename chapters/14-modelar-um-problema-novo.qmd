@@ -264,7 +264,7 @@ A regra prática é esta: deposite na decisão que faz diferença no custo.
 
 Leia agora a última linha da tabela. Com 50 itens, a regra gulosa, que não aprende e faz uma só construção, **vence** a colônia, que fez 500. Sem essa comparação, uma perda de 1% pareceria um bom resultado.
 
-A comparação também aponta o defeito. Se a gulosa vai tão bem, a razão entre valor e peso é uma informação ótima, e a nossa colônia a usa pouco. Entre um item de razão 1,5 e outro de razão 1,2, o quadrado dá pesos 2,25 e 1,44, quase um sorteio. Com a razão elevada a 16, os pesos passam a 657 e 18. No programa anterior, com `NI` igual a 50 e esse expoente, a colônia encontra **87 ótimos em cem**, contra 21 da gulosa. O modelo estava certo; a calibração, não.
+A comparação também aponta o defeito. Se a gulosa vai tão bem, a razão entre valor e peso é uma informação ótima, e a nossa colônia a usa pouco. Entre um item de razão 1,5 e outro de razão 1,2, o quadrado dá pesos 2,25 e 1,44, quase um sorteio. Com a razão elevada a 16, os pesos passam a 657 e 18. No programa anterior, com `NI` igual a 50, `MAXCAP` igual a 1200 (a capacidade cresce com os itens) e esse expoente, a colônia encontra **87 ótimos em cem**, contra 21 da gulosa. O modelo estava certo; a calibração, não.
 
 ### As entregas
 
