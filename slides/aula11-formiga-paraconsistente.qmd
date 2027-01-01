@@ -1,0 +1,916 @@
+---
+title: "A formiga paraconsistente"
+subtitle: "Inteligência de Bando · Aula 11"
+---
+
+## Objetivos da aula
+
+- Combinar a colônia com a **lógica paraconsistente**
+- Implementar a decisão da formiga a partir da **crença**, da **descrença** e da
+  **especialidade**
+- Avaliar o efeito do híbrido na **convergência**
+- Separar, num experimento, o efeito da **ideia nova** do efeito dos **parâmetros**
+
+::: {.nota}
+Material completo: [Capítulo 11 do livro](https://luizedsilva.github.io/livro-aco/chapters/11-a-formiga-paraconsistente.html)
+:::
+
+## Duas formigas, a mesma roleta
+
+**Atração**: o produto $\tau\eta^2$. Na segunda iteração da colônia:
+
+| Formiga em | Melhor vizinha | Segunda | |
+|:-:|:-:|:-:|:--|
+| $c_4$ | 0,049 | 0,041 | quase um empate |
+| $c_3$ | 0,098 | 0,054 | a segunda tem pouco mais da metade |
+
+. . .
+
+- O Ant System trata as duas do mesmo jeito: **gira a roleta**.
+- Em $c_3$, sortear é, em parte, **desperdiçar** o que a colônia aprendeu.
+
+. . .
+
+A formiga desta aula mede **o quanto a melhor vizinha se destaca** e **o quanto a colônia já é
+experiente**. Conforme o diagnóstico, segue direto ou sorteia.
+
+::: {.nota}
+Ideia proposta em 2009, sobre o MAX-MIN Ant System: Silva et al. (2009).
+:::
+
+# A decisão da formiga como evidência {background-color="#1f3b2d"}
+
+## A proposição a julgar
+
+> $p$: "a formiga deve ir para a cidade de maior atração"
+
+Entre as cidades não visitadas: $x$ é a **maior** atração, $z$ a **segunda** e $y$ a **menor**.
+
+. . .
+
+- **A favor**: a própria atração da melhor, medida em relação ao máximo, $x/x = 1$. A crença é
+  sempre total.
+
+. . .
+
+- **Contra**: a concorrência. Se a segunda é quase tão boa quanto a primeira, há um bom
+  argumento para **não** ir à primeira.
+- Se a segunda é tão ruim quanto a pior, não há argumento nenhum.
+
+## Decisão paraconsistente
+
+$$
+\mu = 1, \qquad \lambda = \frac{z - y}{x - y}
+$$
+
+- $\lambda$ mede onde a segunda está no caminho entre a **pior** (0) e a **melhor** (1).
+
+. . .
+
+Com o diagnóstico de $(\mu; \lambda)$ e a especialidade $\varepsilon$:
+
+- se é **V**, a formiga vai para a cidade de **maior atração**;
+- se não, ela usa a **roleta** do Ant System (Aula 4).
+
+. . .
+
+::: {.nota}
+No texto da tese, o numerador aparece como $x - z$: um empate daria $\lambda = 0$, isto é,
+certeza, o contrário do que se quer. Os exemplos da tese e o programa dos experimentos usam
+$z - y$.
+:::
+
+## Onde está a segunda vizinha
+
+![As faixas valem para ε = 0,6.](images/fp-lambda.png){width="80%" fig-alt="Dois segmentos de zero a um. Na cidade c4, a segunda vizinha, c1, empatada com c6, está em 0,79, na faixa em que se sorteia. Na cidade c3, a segunda, c6, está em 0,39, na faixa em que a formiga segue direto."}
+
+Em $c_4$: $\;\lambda = \dfrac{0{,}0409 - 0{,}0098}{0{,}0490 - 0{,}0098} \approx 0{,}79$
+
+## O que a regra diz, sem os graus
+
+Com $\mu = 1$, os graus da Aula 10 ficam
+
+$$GC = \mu - \lambda = 1 - \lambda, \qquad GI = \mu + \lambda - 1 = \lambda$$
+
+- V se $1 - \lambda \geq \varepsilon$; se não, $\lambda > 1 - \varepsilon$, e o estado é $\top$.
+- Dos **doze** estados, só **dois** aparecem.
+
+. . .
+
+> Siga direto se $\lambda \leq 1 - \varepsilon$; se não, sorteie.
+
+. . .
+
+Quando sorteia, o diagnóstico é de **inconsistência**: toda a evidência a favor e muita contra. O
+conflito não paralisa a formiga; manda buscar a decisão na roleta.
+
+## Duas linhas bastam
+
+```c
+/* Descrenca de que a melhor cidade deva ser a escolhida.
+   x, z e y: atracao da melhor, da segunda e da pior. */
+double descrenca(double x, double z, double y) {
+    return (z - y) / (x - y);
+}
+
+/* Com crenca 1, o diagnostico e V se 1 - la >= eps */
+int decideV(double la, double eps) {
+    return 1 - la >= eps - 1e-9;
+}
+```
+
+::: {.oculto}
+```{.c #fp-evidencia}
+/* Descrenca de que a melhor cidade deva ser a escolhida.
+   x, z e y: atracao da melhor, da segunda e da pior. */
+double descrenca(double x, double z, double y) {
+    return (z - y) / (x - y);
+}
+
+/* Com crenca 1, o diagnostico e V se 1 - la >= eps */
+int decideV(double la, double eps) {
+    return 1 - la >= eps - 1e-9;
+}
+```
+:::
+
+- É um **caso particular** da função `diagnostico` da Aula 10.
+
+. . .
+
+- Essas trocas pedem um teste: em mais de um milhão de pares $(\lambda; \varepsilon)$, as
+  respostas de `decideV` e `diagnostico` coincidiram em **todos**.
+
+## Parentesco com o ACS
+
+O ACS (Aula 5) também mistura decisões diretas e sorteios. A diferença está em **quem** decide:
+
+- no **ACS**, a **sorte**: com probabilidade $q_0$, a formiga segue direto, haja empate ou não;
+
+. . .
+
+- na **formiga paraconsistente**, a **situação**: a mesma formiga, na mesma iteração, segue direto
+  numa cidade e sorteia em outra.
+
+# Especialidade ao longo das iterações {background-color="#1f3b2d"}
+
+## A colônia ganha experiência
+
+- Neófito, $\varepsilon = 1$: exige certeza total. Especialista, $\varepsilon$ perto de 0: decide
+  com pouca.
+- A colônia passa de um ao outro **sozinha**: no início, o feromônio não diz nada; depois, passa
+  a refletir as boas rotas.
+
+. . .
+
+Basta fazer $\varepsilon$ cair com o tempo:
+
+$$
+\varepsilon = 1 - \left(\frac{t}{N}\right)^{\delta}
+\qquad\Longrightarrow\qquad
+\text{siga direto se } \lambda \leq \left(\frac{t}{N}\right)^{\delta}
+$$
+
+- $t$: iteração atual; $N$: total de iterações; $\delta > 0$ controla o **ritmo**.
+
+. . .
+
+- O preço: é preciso saber $N$ **antes** de começar. Quem para por tempo deve trocar $t/N$ pela
+  fração do tempo já gasta.
+
+## O papel de δ
+
+![À esquerda, a especialidade. À direita, a maior descrença com que a formiga ainda segue direto.](images/fp-especialidade.png){width="62%" fig-alt="Dois gráficos com cinco curvas, para delta entre 0,2 e 5. A especialidade cai de 1 a 0; o limite para a descrença sobe de 0 a 1. Com delta pequeno, a mudança ocorre no início; com delta grande, no fim."}
+
+- $\delta < 1$: confiança **cedo**. $\delta = 1$: mudança linear. $\delta > 1$: só confia no
+  feromônio **no fim**.
+- Com $t = N$, toda decisão é direta, para qualquer $\delta$.
+
+# Acompanhamento em seis cidades {background-color="#1f3b2d"}
+
+## O começo da segunda iteração
+
+$\alpha = 1$, $\beta = 2$, $\rho = 0{,}02$ e feromônio inicial 0,5.
+
+- Primeira iteração: a melhor formiga fez $c_5, c_6, c_4, c_1, c_2, c_3$, de comprimento 23,884.
+
+. . .
+
+- O feromônio evapora para $0{,}98 \times 0{,}5 = 0{,}49$.
+- As seis arestas dessa rota recebem $1/23{,}884 \approx 0{,}042$.
+
+. . .
+
+Suponha $\varepsilon = 0{,}6$. Qual é o diagnóstico de uma formiga que esteja **começando** em cada
+cidade, com todas as outras por visitar?
+
+## Um diagnóstico para cada cidade
+
+::: {.alto}
+```{.c .executavel inclui="fp-evidencia" entrada="0.6"}
+#include <stdio.h>
+
+//... incluir aqui descrenca e decideV
+double cx[6] = {2, 0, 4, 5, 5, 7}, cy[6] = {2, 5, 3, 0, 7, 3};
+int rota[6] = {4, 5, 3, 0, 1, 2};    /* melhor da iteracao 1 */
+
+int main(void) {
+    double tau[6][6], a[6][6], dx, dy, eps, la;
+    int i, j, x, y, z;
+
+    scanf("%lf", &eps);
+    for (i = 0; i < 6; i++)          /* 0.5, depois de evaporar */
+        for (j = 0; j < 6; j++)
+            tau[i][j] = 0.98 * 0.5;
+    for (i = 0; i < 6; i++) {        /* a melhor formiga deposita */
+        x = rota[i];
+        y = rota[(i + 1) % 6];
+        tau[x][y] += 1 / 23.884;
+        tau[y][x] = tau[x][y];
+    }
+    printf("de  melhor        segunda       pior");
+    printf("          la    estado\n");
+    for (i = 0; i < 6; i++) {
+        x = y = z = -1;
+        for (j = 0; j < 6; j++)
+            if (j != i) {
+                dx = cx[i] - cx[j];
+                dy = cy[i] - cy[j];
+                a[i][j] = tau[i][j] / (dx * dx + dy * dy);
+                if (x < 0 || a[i][j] > a[i][x]) {
+                    z = x;
+                    x = j;
+                } else if (z < 0 || a[i][j] > a[i][z])
+                    z = j;
+                if (y < 0 || a[i][j] < a[i][y])
+                    y = j;
+            }
+        la = descrenca(a[i][x], a[i][z], a[i][y]);
+        printf("c%d  c%d (%.4f)   c%d (%.4f)   c%d (%.4f)",
+               i + 1, x + 1, a[i][x], z + 1, a[i][z], y + 1, a[i][y]);
+        printf("   %.2f  %s\n", la,
+               decideV(la, eps) ? "V" : "inconsistente");
+    }
+    return 0;
+}
+```
+:::
+
+::: {.nota}
+A entrada é a especialidade. Experimente 0,9 e 0,2.
+:::
+
+## Quem segue direto
+
+| De | Melhor | Segunda | Pior | $\lambda$ | Estado |
+|:-:|:-:|:-:|:-:|:-:|:--|
+| $c_1$ | $c_3$ (0,0980) | $c_2$ (0,0409) | $c_5$ (0,0144) | 0,32 | V |
+| $c_2$ | $c_1$ (0,0409) | $c_3$ (0,0266) | $c_6$ (0,0092) | 0,55 | inconsistente |
+| $c_3$ | $c_1$ (0,0980) | $c_6$ (0,0544) | $c_2$ (0,0266) | 0,39 | V |
+| $c_4$ | $c_3$ (0,0490) | $c_1$ (0,0409) | $c_2$ (0,0098) | 0,79 | inconsistente |
+| $c_5$ | $c_3$ (0,0313) | $c_6$ (0,0266) | $c_4$ (0,0100) | 0,78 | inconsistente |
+| $c_6$ | $c_3$ (0,0544) | $c_4$ (0,0409) | $c_2$ (0,0092) | 0,70 | inconsistente |
+
+. . .
+
+- Com $\varepsilon = 0{,}6$, segue direto quem tem $\lambda \leq 0{,}4$: $c_1$ e $c_3$.
+- Com 0,9, ninguém segue direto; com 0,2, todas. Os números não mudaram: mudou a **confiança**
+  neles.
+
+## A decisão, passo a passo
+
+::: {.simulador tipo="colonia" modo="para" detalhe="passo" tamanho="6"}
+Antes de sortear, a formiga verifica se a melhor vizinha se destaca o bastante da segunda.
+:::
+
+# A colônia paraconsistente {background-color="#1f3b2d"}
+
+## Só a escolha muda
+
+:::: {.columns}
+::: {.column width="58%"}
+```c
+int escolheparaconsistente(int i, int visitada[],
+                           double eps) {
+    ...
+    /* x, z, y: maior, segunda e menor atracao
+       m: a cidade de maior atracao */
+    if (livres == 1)
+        return m;
+    escolhas++;
+    if (x > y && decideV(descrenca(x, z, y), eps)) {
+        diretas++;
+        return m;      /* segue direto */
+    }
+    return escolheproximo(i, visitada);  /* roleta */
+}
+```
+:::
+::: {.column width="42%"}
+- Evaporação, depósito e limites são os do **MAX-MIN** (Aula 5).
+- As cidades livres são percorridas **uma vez**.
+
+::: {.fragment}
+Fora da fórmula:
+
+- **uma** cidade livre: não há o que decidir;
+- atrações iguais, $x = y$: a fração seria $0/0$; vai para a roleta.
+:::
+:::
+::::
+
+::: {.oculto}
+```{.c #fp-base}
+#include <stdio.h>
+#include <math.h>
+
+#define N 20                     /* numero de cidades */
+#define M 20                     /* numero de formigas */
+
+double x[N], y[N], d[N][N], tau[N][N], total[N][N];
+double alfa = 1, beta = 2, rho = 0.1;
+int rota[M][N];                  /* a rota de cada formiga */
+double comp[M];                  /* o comprimento de cada rota */
+int melhorrota[N];               /* a melhor rota ate aqui */
+double melhor = 1e30;
+unsigned int semente = 42;
+
+double sorteio(void) {           /* numero em [0, 1) */
+    semente = (semente * 1103515245u + 12345u) & 0x7fffffffu;
+    return semente / 2147483648.0;
+}
+
+void sorteiacidades(void) {      /* e calcula as distancias */
+    int i, j;
+    double dx, dy;
+    for (i = 0; i < N; i++) {
+        x[i] = (int) (sorteio() * 100 + 0.5) / 10.0;
+        y[i] = (int) (sorteio() * 100 + 0.5) / 10.0;
+    }
+    for (i = 0; i < N; i++)
+        for (j = 0; j < N; j++) {
+            dx = x[i] - x[j];
+            dy = y[i] - y[j];
+            d[i][j] = sqrt(dx * dx + dy * dy);
+        }
+}
+
+double comprimento(int r[]) {
+    int i;
+    double c = 0;
+    for (i = 0; i < N; i++)
+        c += d[r[i]][r[(i + 1) % N]];
+    return c;
+}
+
+double vizinhomaisproximo(void) {
+    int visitada[N] = {1}, r[N] = {0}, passo, i, j, prox;
+    for (passo = 1; passo < N; passo++) {
+        i = r[passo - 1];
+        prox = -1;
+        for (j = 0; j < N; j++)
+            if (!visitada[j] && (prox < 0 || d[i][j] < d[i][prox]))
+                prox = j;
+        r[passo] = prox;
+        visitada[prox] = 1;
+    }
+    return comprimento(r);
+}
+
+void calculatotal(void) {
+    int i, j;
+    for (i = 0; i < N; i++)
+        for (j = 0; j < N; j++)
+            total[i][j] = i == j ? 0
+                : pow(tau[i][j], alfa) * pow(1 / d[i][j], beta);
+}
+
+void iniciaferomonio(double valor) {
+    int i, j;
+    for (i = 0; i < N; i++)
+        for (j = 0; j < N; j++)
+            tau[i][j] = i == j ? 0 : valor;
+    calculatotal();
+}
+
+int escolheproximo(int i, int visitada[]) {
+    int j, livres = 0, ultima = -1;
+    double soma = 0, r, acumulado = 0;
+    for (j = 0; j < N; j++)
+        if (!visitada[j]) {
+            soma += total[i][j];
+            livres++;
+            ultima = j;
+        }
+    if (livres == 1)
+        return ultima;
+    r = sorteio() * soma;
+    for (j = 0; j < N; j++)
+        if (!visitada[j]) {
+            acumulado += total[i][j];
+            if (acumulado > r)
+                return j;
+        }
+    return ultima;
+}
+
+void constroisolucoes(void) {
+    int visitada[M][N] = {{0}};
+    int k, passo, j;
+    for (k = 0; k < M; k++) {
+        rota[k][0] = (int) (sorteio() * N);
+        visitada[k][rota[k][0]] = 1;
+    }
+    for (passo = 1; passo < N; passo++)
+        for (k = 0; k < M; k++) {
+            j = escolheproximo(rota[k][passo - 1], visitada[k]);
+            rota[k][passo] = j;
+            visitada[k][j] = 1;
+        }
+    for (k = 0; k < M; k++)
+        comp[k] = comprimento(rota[k]);
+}
+
+void evapora(void) {
+    int i, j;
+    for (i = 0; i < N; i++)
+        for (j = 0; j < N; j++)
+            tau[i][j] = (1 - rho) * tau[i][j];
+}
+
+/* soma q ao feromonio das arestas da rota r */
+void deposita(int r[], double q) {
+    int i, a, b;
+    for (i = 0; i < N; i++) {
+        a = r[i];
+        b = r[(i + 1) % N];
+        tau[a][b] += q;
+        tau[b][a] = tau[a][b];
+    }
+}
+
+/* acha a melhor formiga da iteracao e guarda a melhor rota */
+int melhordaiteracao(void) {
+    int i, k, ib = 0;
+    for (k = 1; k < M; k++)
+        if (comp[k] < comp[ib])
+            ib = k;
+    if (comp[ib] < melhor) {
+        melhor = comp[ib];
+        for (i = 0; i < N; i++)
+            melhorrota[i] = rota[ib][i];
+    }
+    return ib;
+}
+
+void mostra(int t) {
+    int k;
+    double soma = 0;
+    for (k = 0; k < M; k++)
+        soma += comp[k];
+    printf("%3d  media %.2f  melhor %.2f\n", t, soma / M, melhor);
+}
+
+double taumax, taumin;
+
+void calculalimites(double comprimentomelhor) {
+    taumax = 1 / (rho * comprimentomelhor);
+    taumin = taumax / (2 * N);
+}
+
+void atualizammas(int ib) {
+    int i, j;
+    evapora();
+    deposita(rota[ib], 1 / comp[ib]);
+    calculalimites(melhor);
+    for (i = 0; i < N; i++)
+        for (j = 0; j < N; j++)
+            if (i != j) {
+                if (tau[i][j] > taumax)
+                    tau[i][j] = taumax;
+                if (tau[i][j] < taumin)
+                    tau[i][j] = taumin;
+            }
+    calculatotal();
+}
+
+/* numero de arestas da rota r que nao estao na rota s */
+int distancia(int r[], int s[]) {
+    int viz[N][2], i, a, b, comuns = 0;
+
+    for (i = 0; i < N; i++) {            /* os dois vizinhos em s */
+        viz[s[i]][0] = s[(i + N - 1) % N];
+        viz[s[i]][1] = s[(i + 1) % N];
+    }
+    for (i = 0; i < N; i++) {
+        a = r[i];
+        b = r[(i + 1) % N];
+        if (viz[a][0] == b || viz[a][1] == b)
+            comuns++;
+    }
+    return N - comuns;
+}
+
+/* media sobre todos os pares de formigas */
+double distanciamedia(void) {
+    int k, l;
+    double soma = 0;
+    for (k = 0; k < M; k++)
+        for (l = k + 1; l < M; l++)
+            soma += distancia(rota[k], rota[l]);
+    return soma / (M * (M - 1) / 2);
+}
+```
+:::
+
+::: {.oculto}
+```{.c #fp-escolhe}
+int diretas = 0, escolhas = 0;   /* para acompanhar a colonia */
+
+int escolheparaconsistente(int i, int visitada[], double eps) {
+    double x = -1, z = -1, y = 1e30, t;
+    int j, m = -1, livres = 0;
+
+    for (j = 0; j < N; j++)
+        if (!visitada[j]) {
+            t = total[i][j];
+            livres++;
+            if (t > x) {
+                z = x;           /* a antiga melhor vira segunda */
+                x = t;
+                m = j;
+            } else if (t > z)
+                z = t;
+            if (t < y)
+                y = t;
+        }
+    if (livres == 1)
+        return m;
+    escolhas++;
+    if (x > y && decideV(descrenca(x, z, y), eps)) {
+        diretas++;
+        return m;                /* segue direto para a melhor */
+    }
+    return escolheproximo(i, visitada);          /* a roleta */
+}
+
+void constroiparaconsistente(double eps) {
+    int visitada[M][N] = {{0}};
+    int k, passo, j;
+    for (k = 0; k < M; k++) {
+        rota[k][0] = (int) (sorteio() * N);
+        visitada[k][rota[k][0]] = 1;
+    }
+    for (passo = 1; passo < N; passo++)
+        for (k = 0; k < M; k++) {
+            j = escolheparaconsistente(rota[k][passo - 1],
+                                       visitada[k], eps);
+            rota[k][passo] = j;
+            visitada[k][j] = 1;
+        }
+    for (k = 0; k < M; k++)
+        comp[k] = comprimento(rota[k]);
+}
+```
+:::
+
+## A colônia em 20 cidades
+
+::: {.alto}
+```{.c .executavel inclui="fp-base fp-evidencia fp-escolhe" entrada="0.5 100"}
+//... incluir aqui a base e as funcoes da formiga
+int main(void) {
+    double delta, eps;
+    int t, iteracoes;
+
+    scanf("%lf %d", &delta, &iteracoes);
+    sorteiacidades();
+    semente = 42;
+    calculalimites(vizinhomaisproximo());
+    iniciaferomonio(taumax);
+    printf("  t   eps   diretas   melhor   distancia\n");
+    for (t = 1; t <= iteracoes; t++) {
+        eps = 1 - pow((double) t / iteracoes, delta);
+        diretas = escolhas = 0;
+        constroiparaconsistente(eps);
+        atualizammas(melhordaiteracao());
+        if (t == 1 || t % 10 == 0)
+            printf("%3d  %.2f    %3.0f%%    %.2f   %7.1f\n", t, eps,
+                   100.0 * diretas / escolhas, melhor,
+                   distanciamedia());
+    }
+    return 0;
+}
+```
+:::
+
+::: {.nota}
+Entrada: δ e o número de iterações. Troque δ por 5.
+:::
+
+## Quando a colônia deixa de explorar
+
+Com $\delta = 0{,}5$:
+
+- na iteração 10, mais da metade das decisões já é direta;
+- na 40, a distância é **zero**: as vinte formigas fazem a mesma rota;
+- a melhor, 35,18, apareceu até a iteração 20 e não melhora mais. O ótimo é 34,38.
+
+. . .
+
+Com $\delta = 5$:
+
+- na tabela, a distância só aparece zerada na iteração 90, e o **ótimo** aparece até a 50.
+
+. . .
+
+É uma execução só, e uma execução engana. Mas ela mostra o mecanismo: $\delta$ controla **quando**
+a colônia deixa de explorar.
+
+## Um detalhe na primeira iteração
+
+Com $\delta = 5$, a iteração 1 tem $\varepsilon$ praticamente igual a 1 e **6%** de decisões diretas.
+De onde vêm?
+
+. . .
+
+- Do fim da rota. Com só **duas** cidades livres, a segunda é também a pior: $z = y$ e
+  $\lambda = 0$.
+- O diagnóstico é V para qualquer especialidade, mesmo num quase empate.
+- Cada formiga passa por isso uma vez a cada 18 decisões: os 6%.
+
+. . .
+
+O defeito é da **medida**, não da lógica. O exercício 5 propõe um conserto.
+
+# Resultados e limites {background-color="#1f3b2d"}
+
+## O híbrido antecipa a convergência
+
+![Média de dez execuções na `eil76`, com 76 formigas e ρ = 0,02.](images/fp-convergencia.png){width="70%" fig-alt="Três gráficos por iteração. As decisões sem sorteio chegam a 100 por cento, mais cedo quanto menor o delta. A distância entre rotas cai a zero no híbrido e fica perto de 19 no MAX-MIN. A melhor rota cai mais depressa com delta 0,5."}
+
+- Iteração 100: 570 com $\delta = 0{,}5$; 694 no MAX-MIN. No fim, 552 contra 563 (ótimo: 538).
+- O híbrido **parou**; o MAX-MIN ainda melhorava. Convergir antes não é acertar mais.
+
+## Paraconsistente e MAX-MIN lado a lado
+
+::: {.simulador tipo="colonia" modo="para" tamanho="20" grafico="distancia" controles="completo"}
+A linha tracejada é o MAX-MIN com as mesmas cidades, parâmetros e semente. Varie δ.
+:::
+
+## A qualidade das rotas
+
+| Instância | Ótimo | MAX-MIN | Híbrido | Diferença | Valor-p |
+|:-------|----:|---------:|---------:|------:|-----:|
+| ch150 | 6528 | 6602,8 (54,9) | 6591,5 (30,4) | −0,2% | 0,36 |
+| tsp225 | 3916 | 4013,9 (48,0) | 4012,1 (47,5) | −0,05% | 0,88 |
+| a280 | 2579 | 2695,7 (33,5) | 2642,8 (28,9) | −2,0% | < 0,001 |
+| pcb442 | 50778 | 53671,7 (618,4) | 53290,1 (598,7) | −0,7% | 0,02 |
+
+- Nas duas menores, nada se conclui. Nas duas maiores, o híbrido foi melhor.
+
+. . .
+
+- Mas os dois foram ajustados com o **mesmo cuidado**? O $\delta$ foi escolhido entre **nove**
+  valores em cada instância; o MAX-MIN não teve escolha nenhuma.
+
+::: {.nota}
+Média e desvio-padrão de 30 execuções; teste de permutação. Silva et al. (2010), manuscrito não
+publicado.
+:::
+
+## Os nove valores de δ
+
+![Barras e faixa: intervalos de 95% para a média de 30 execuções.](images/fp-artigo.png){width="72%" fig-alt="Quatro painéis com a distância percentual ao ótimo. Em ch150 e tsp225, os pontos ficam em torno da linha do MAX-MIN. Em a280, todos ficam perto de 2,6 por cento, contra 4,5 do MAX-MIN. Em pcb442, todos ficam um pouco abaixo da linha."}
+
+- `a280` e `pcb442`: **todos** abaixo do MAX-MIN; a vantagem não vem da escolha de $\delta$.
+- `ch150` e `tsp225`: escolher o menor ponto só aproveita o **acaso**.
+
+## Refazer para conferir
+
+Um segundo programa, em C, escrito a partir da descrição do estudo:
+
+| Instância | MAX-MIN, estudo | MAX-MIN, novo | Híbrido, estudo | Híbrido, novo |
+|:-------|------:|------:|------:|------:|
+| ch150 | 6602,8 | 6585,1 | 6591,5 | 6603,0 |
+| a280 | 2695,7 | 2646,7 | 2642,8 | 2636,6 |
+| pcb442 | 53671,7 | 53258,0 | 53290,1 | 53107,9 |
+
+. . .
+
+- `a280`: o MAX-MIN saiu **bem melhor** que no estudo, e a diferença caiu de 53 para 10 (valor-p
+  0,17).
+- `pcb442`: 0,3% a favor do híbrido (valor-p 0,41).
+- As vantagens **não se repetiram**. Isso não prova que os dois sejam iguais.
+
+## A cidade repetida
+
+Na `a280`, as cidades 171 e 172 ocupam **o mesmo ponto**: a atração $1/d$ é uma divisão por zero.
+
+- Em Java, dá **infinito**. A roleta cai sempre na última das 20 candidatas, mesmo que já visitada.
+- O roteiro pode repetir uma cidade e esquecer outra. No MAX-MIN, aconteceu em **59%** deles.
+
+. . .
+
+- No híbrido, atração infinita dá $\lambda = 0$: diagnóstico V, e a formiga vai para a vizinha certa.
+
+. . .
+
+A lógica paraconsistente não achou rotas melhores: ela **desviou do defeito**.
+
+## Com e sem o defeito
+
+| MAX-MIN na a280 | com o defeito | sem o defeito |
+|:-------|------:|------:|
+| Programa do estudo, em Java | 2693,8 | 2635,7 |
+| Segundo programa, em C | 2684,7 | 2646,7 |
+
+Corrigido, o MAX-MIN do estudo **empata** com o híbrido do mesmo programa, 2634,1 (valor-p 0,86).
+
+. . .
+
+Três lições:
+
+- um valor-p pequeno diz que a diferença não é acaso, mas não diz **de onde** ela vem;
+- um resultado que aparece em uma só instância pede que se olhe a **instância**;
+- todo programa de otimização deve conferir se a solução é **válida**.
+
+## Quando o tempo é curto
+
+30 instâncias de 100 cidades, três execuções de cada algoritmo, $\rho = 0{,}02$; negativo é melhor
+para o híbrido:
+
+| $\delta$ | 100 iterações | vence em | 500 iterações | vence em | valor-p |
+|:---:|:-----:|:-----:|:-----:|:-----:|:-----:|
+| 0,5 | −21,5% | 30 de 30 | +0,2% | 13 de 30 | 0,24 |
+| 1 | −20,8% | 30 de 30 | 0,0% | 17 de 30 | 0,91 |
+| 2 | −20,5% | 30 de 30 | +0,3% | 13 de 30 | 0,10 |
+| 5 | −18,3% | 30 de 30 | +0,6% | 6 de 30 | < 0,001 |
+| 9 | −17,2% | 30 de 30 | +0,4% | 11 de 30 | 0,03 |
+
+. . .
+
+- Com pouco tempo, a vantagem é **enorme** e não falha em nenhuma instância.
+- Com tempo suficiente, ela **desaparece**. O valor-p é o de 500 iterações.
+
+## Uma fronteira estreita
+
+As mesmas 2000 iterações na `pcb442`, repartidas de dois modos:
+
+| pcb442 | MAX-MIN | Híbrido, $\delta = 9$ | Diferença | Valor-p |
+|:-------|------:|------:|------:|------:|
+| 4 tentativas de 500 | 53258,0 | 53107,9 | −0,3% | 0,41 |
+| 5 tentativas de 400 | 54057,4 | 53067,4 | −1,8% | < 0,001 |
+
+. . .
+
+- O híbrido ajusta o relógio à duração da tentativa e não sentiu a mudança. O MAX-MIN perdeu 1,5%.
+- Um detalhe do protocolo decide, sozinho, se há ou não vantagem.
+
+## A comparação em 20 cidades
+
+::: {.alto}
+```{.c .executavel inclui="fp-base fp-evidencia fp-escolhe" entrada="10 30"}
+//... incluir aqui a base e as funcoes da formiga
+double executa(double delta, int iteracoes) {
+    int t;
+
+    melhor = 1e30;
+    calculalimites(vizinhomaisproximo());
+    iniciaferomonio(taumax);
+    for (t = 1; t <= iteracoes; t++) {
+        if (delta > 0)
+            constroiparaconsistente(
+                1 - pow((double) t / iteracoes, delta));
+        else
+            constroisolucoes();              /* MAX-MIN */
+        atualizammas(melhordaiteracao());
+    }
+    return melhor;
+}
+
+int main(void) {
+    double delta[5] = {0, 0.5, 1, 2, 5}, soma;
+    int n, iteracoes, k, r;
+
+    scanf("%d %d", &n, &iteracoes);
+    sorteiacidades();
+    for (k = 0; k < 5; k++) {
+        soma = 0;
+        for (r = 1; r <= n; r++) {
+            semente = r * 7919;
+            soma += executa(delta[k], iteracoes);
+        }
+        printf("delta %.1f%s  media %.2f\n", delta[k],
+               k == 0 ? " (MAX-MIN)" : "          ", soma / n);
+    }
+    return 0;
+}
+```
+:::
+
+::: {.nota}
+Entrada: execuções e iterações. Com 100 iterações, o MAX-MIN acha o ótimo, 34,38, nas dez, e só
+δ = 5 o iguala.
+:::
+
+## O concorrente bem ajustado
+
+:::: {.columns}
+::: {.column width="52%"}
+![100 iterações, média de 30 instâncias. Referência: a melhor média com 500 iterações.](images/fp-rho.png){width="100%" fig-alt="Gráfico com a distância percentual à referência. O MAX-MIN cai de 31 por cento, com rho 0,02, a 1,6 com rho 0,2. O híbrido fica abaixo de 4 por cento até rho 0,1 e sobe a cerca de 9 com rho 0,5."}
+:::
+::: {.column width="48%"}
+Se o MAX-MIN é lento, há um remédio mais simples: **aumentar** $\rho$.
+
+- $\rho = 0{,}02$: 31% contra 2,9% do híbrido com $\delta = 0{,}5$.
+- $\rho = 0{,}2$: a ordem se inverte, 1,6% contra 3,9%.
+
+::: {.fragment}
+Cada um com o seu **melhor ajuste**, escolhido em outras dez instâncias: o híbrido fica 0,5%
+melhor, vence em 19 de 30, valor-p 0,13. Não dá para dizer que há diferença.
+:::
+:::
+::::
+
+## O que podemos afirmar
+
+- A formiga paraconsistente **acelera a convergência** do MAX-MIN.
+- Com $\rho$ pequeno e poucas iterações para o tamanho do problema, produz **rotas melhores**.
+
+. . .
+
+- Com tempo de sobra, ou com $\rho$ ajustado para o tempo disponível, **não vimos vantagem** na
+  qualidade.
+- Com $\rho$ entre 0,02 e 0,1, foi **menos sensível** à escolha de $\rho$: útil quando não se pode
+  ajustar.
+
+. . .
+
+O que não sabemos: todos os testes são do caixeiro viajante, com $\beta = 2$ e **sem busca local**.
+
+## O que ainda se pode mudar
+
+- A crença está fixa em 1, e dez dos doze estados nunca aparecem. Uma crença que **variasse**
+  abriria os outros.
+- Por exemplo, comparar o **feromônio** e a **distância**: se discordam, há conflito de verdade
+  entre duas fontes.
+
+. . .
+
+- A especialidade é um **relógio**: muda com $t$, tenha a colônia aprendido ou não.
+- Outra ideia: calculá-la a partir da **distância entre as rotas**.
+
+. . .
+
+Próxima aula: a colônia vai para uma **rede elétrica**, em que a rota é uma árvore.
+
+## Exercícios
+
+1. Uma formiga tem as atrações 0,8, 0,5, 0,3 e 0,2 para as cidades livres. Calcule $\lambda$. Para
+   que valores de $\varepsilon$ ela segue direto?
+2. Com $\delta = 1$ e $N = 200$, a partir de que iteração ela segue direto? E com
+   $\delta = 0{,}5$ e $\delta = 2$?
+3. Mostre que $\lambda$ não muda se todas as atrações forem multiplicadas pela mesma constante
+   positiva. E se for somada a mesma constante?
+4. Refaça a tabela das seis cidades com $\beta = 5$. Quantas passam a V com
+   $\varepsilon = 0{,}6$?
+5. Para corrigir o caso das duas cidades, use $\lambda = z/x$. Implemente e compare, com
+   $\delta = 5$, as decisões diretas na primeira iteração.
+
+::: {.nota}
+A lista completa está no capítulo; as respostas, no Apêndice B.
+:::
+
+## Experimente aqui
+
+::: {.alto}
+```{.c .executavel inclui="fp-base fp-evidencia fp-escolhe" entrada="100"}
+//... incluir aqui a base e as funcoes da formiga
+/* Em que iteracao todas as formigas fazem a mesma rota? */
+int main(void) {
+    double delta[4] = {0.5, 1, 2, 5};
+    int k, t, iteracoes, zerou;
+
+    scanf("%d", &iteracoes);
+    sorteiacidades();
+    for (k = 0; k < 4; k++) {
+        semente = 42;
+        melhor = 1e30;
+        calculalimites(vizinhomaisproximo());
+        iniciaferomonio(taumax);
+        zerou = 0;
+        for (t = 1; t <= iteracoes && !zerou; t++) {
+            constroiparaconsistente(
+                1 - pow((double) t / iteracoes, delta[k]));
+            atualizammas(melhordaiteracao());
+            if (distanciamedia() == 0)
+                zerou = t;
+        }
+        printf("delta %.1f: iteracao %d, melhor rota %.2f\n",
+               delta[k], zerou, melhor);
+    }
+    return 0;
+}
+```
+:::

@@ -1,0 +1,49 @@
+---
+title: "Inteligência de Bando: slides das aulas"
+subtitle: "Colônia de formigas e lógica paraconsistente, com códigos em C e Python"
+format:
+  html:
+    theme: cosmo
+    toc: false
+---
+
+Slides das aulas feitos a partir do [livro](https://luizedsilva.github.io/livro-aco/), uma aula por capítulo. Os programas em C
+podem ser editados, compilados e executados nos próprios slides, e os simuladores do livro
+mostram os algoritmos passo a passo.
+
+Nos slides, tecle **F** para tela cheia, **S** para as notas do apresentador, **M** para
+o menu e **Esc** para a visão geral.
+
+### Otimização e heurísticas
+
+| Aula | Tema | Capítulo do livro |
+|:----:|------|-------------------|
+| 1 | [Problemas de otimização](aula01-otimizacao.html) | [Capítulo 1](https://luizedsilva.github.io/livro-aco/chapters/1-problemas-de-otimizacao.html) |
+| 2 | [Heurísticas e busca local](aula02-heuristicas.html) | [Capítulo 2](https://luizedsilva.github.io/livro-aco/chapters/2-heuristicas-e-busca-local.html) |
+| 3 | [Das formigas ao algoritmo](aula03-formigas.html) | [Capítulo 3](https://luizedsilva.github.io/livro-aco/chapters/3-das-formigas-ao-algoritmo.html) |
+
+### Otimização por colônia de formigas
+
+| Aula | Tema | Capítulo do livro |
+|:----:|------|-------------------|
+| 4 | [Ant System](aula04-ant-system.html) | [Capítulo 4](https://luizedsilva.github.io/livro-aco/chapters/4-ant-system.html) |
+| 5 | [Variantes da colônia de formigas](aula05-variantes.html) | [Capítulo 5](https://luizedsilva.github.io/livro-aco/chapters/5-variantes-da-colonia-de-formigas.html) |
+| 6 | [Convergência, parâmetros e experimentos](aula06-experimentos.html) | [Capítulo 6](https://luizedsilva.github.io/livro-aco/chapters/6-convergencia-parametros-e-experimentos.html) |
+| 7 | [Formigas no domínio contínuo](aula07-continuo.html) | [Capítulo 7](https://luizedsilva.github.io/livro-aco/chapters/7-formigas-no-dominio-continuo.html) |
+
+### Lógica paraconsistente
+
+| Aula | Tema | Capítulo do livro |
+|:----:|------|-------------------|
+| 8 | [Contradição e lógicas não clássicas](aula08-nao-classicas.html) | [Capítulo 8](https://luizedsilva.github.io/livro-aco/chapters/8-contradicao-e-logicas-nao-classicas.html) |
+| 9 | [Lógica paraconsistente anotada](aula09-anotada.html) | [Capítulo 9](https://luizedsilva.github.io/livro-aco/chapters/9-logica-paraconsistente-anotada.html) |
+| 10 | [Decidir com a lógica paraconsistente](aula10-decisao.html) | [Capítulo 10](https://luizedsilva.github.io/livro-aco/chapters/10-decidir-com-a-logica-paraconsistente.html) |
+
+### A formiga paraconsistente
+
+| Aula | Tema | Capítulo do livro |
+|:----:|------|-------------------|
+| 11 | [A formiga paraconsistente](aula11-formiga-paraconsistente.html) | [Capítulo 11](https://luizedsilva.github.io/livro-aco/chapters/11-a-formiga-paraconsistente.html) |
+| 12 | [Restabelecimento de redes elétricas](aula12-restabelecimento.html) | [Capítulo 12](https://luizedsilva.github.io/livro-aco/chapters/12-restabelecimento-de-redes-eletricas.html) |
+| 13 | [Despacho econômico de carga](aula13-despacho.html) | [Capítulo 13](https://luizedsilva.github.io/livro-aco/chapters/13-despacho-economico-de-carga.html) |
+| 14 | [Modelar um problema novo](aula14-modelagem.html) | [Capítulo 14](https://luizedsilva.github.io/livro-aco/chapters/14-modelar-um-problema-novo.html) |

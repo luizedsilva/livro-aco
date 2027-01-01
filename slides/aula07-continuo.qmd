@@ -1,0 +1,796 @@
+---
+title: "Formigas no domínio contínuo"
+subtitle: "Inteligência de Bando · Aula 7"
+---
+
+## Objetivos da aula
+
+- Explicar por que a tabela de feromônio não serve para **variáveis reais**
+- Descrever o **arquivo de soluções** e a densidade que ele representa
+- Implementar em C o ACO para variáveis reais, com escolha de um **guia** e sorteio **normal**
+- Reconhecer o efeito de $q$ e de $\xi$ na busca
+- Tratar **restrições** por limites, penalidade e reparo
+
+::: {.nota}
+Material completo: [Capítulo 7 do livro](https://luizedsilva.github.io/livro-aco/chapters/7-formigas-no-dominio-continuo.html)
+:::
+
+## Um botão de temperatura
+
+Um forno industrial: a 180 graus, a peça sai mole; a 240, queimada.
+
+- Entre os dois está o ajuste que gasta menos gás e dá uma boa peça.
+- Pode ser 207; pode ser **207,3**.
+
+. . .
+
+A colônia do Ant System não sabe procurar esse número: ela escolhe entre cidades de uma
+**lista**, e aqui não há lista.
+
+. . .
+
+A ideia continua a mesma: guardar o que as boas soluções ensinaram e sortear as próximas com base
+nisso. O que muda é a **forma da memória**.
+
+# Da tabela de feromônio à densidade {background-color="#1f3b2d"}
+
+## A saída mais simples: discretizar
+
+Dividir o intervalo em pedaços e tratar cada valor como uma cidade.
+
+- Entre 180 e 240 graus, de grau em grau, são **61 valores**. Às vezes basta.
+
+. . .
+
+Mas:
+
+- a resposta nunca será **mais fina** que a divisão;
+- com muitas variáveis, o número de combinações **explode**: 100 valores para cada uma de 5
+  variáveis já dão $10^{10}$ combinações.
+
+## Duas maneiras de sortear
+
+![À esquerda, uma probabilidade para cada cidade. À direita, uma densidade e as duas normais que a compõem.](images/co-densidade.png){width="85%" fig-alt="À esquerda, seis barras, uma por cidade, com a cidade 1 em zero. À direita, uma curva contínua com dois picos, soma de duas curvas normais tracejadas, com a área entre 4 e 5 destacada."}
+
+**Densidade de probabilidade**: uma curva não negativa com área total 1. A chance de o valor cair
+entre 4 e 5 é a **área** destacada, 0,06.
+
+## Que curva usar?
+
+- Uma **normal**, em forma de sino, tem um só pico: só aposta numa região.
+- Para apostar em várias, somam-se várias normais, cada uma com o seu peso: uma **mistura de
+  normais**.
+
+. . .
+
+É o que faz o algoritmo mais conhecido dessa família, o **ACO$_{\mathbb{R}}$**, de Socha e Dorigo
+(2008).
+
+. . .
+
+::: {.nota}
+Antes dele houve outras propostas, como as de Bilchev e Parmee (1995) e de Dréo e Siarry (2004).
+Dorigo e Stützle (2019) observam que elas se afastam das ideias básicas do ACO, por exemplo ao usar
+comunicação direta entre as formigas.
+:::
+
+# O arquivo de soluções {background-color="#1f3b2d"}
+
+## De onde vêm os picos da curva
+
+Das **melhores soluções** encontradas até agora.
+
+O **arquivo de soluções** guarda as $k$ melhores, em ordem de qualidade: $s_1$ é a melhor, e $s_k$,
+a pior.
+
+- Cada $s_i$ é formada pelos valores das $n$ variáveis, $s_i^1, \ldots, s_i^n$.
+- Cada uma vem com o valor $f(s_i)$ da função objetivo.
+
+. . .
+
+O arquivo faz o papel do feromônio, mas é uma memória **explícita**:
+
+- a tabela $\tau$ **mistura** as contribuições de muitas rotas;
+- no arquivo, as soluções estão lá, **inteiras**.
+
+## Feromônio e arquivo, lado a lado
+
+| | Ant System | ACO$_{\mathbb{R}}$ |
+|---|---|---|
+| Memória | matriz $\tau$, um número por aresta | arquivo com $k$ soluções |
+| Escolha | sorteio entre cidades | sorteio numa mistura de normais |
+| Reforço | depósito $1/L$ | entrada no arquivo, em posição melhor ou pior |
+| Esquecimento | evaporação | saída das piores soluções |
+
+## O algoritmo
+
+```text
+preencha o arquivo com k soluções sorteadas e ordene
+enquanto a condição de parada não for satisfeita faça
+    cada uma das m formigas constrói uma solução a partir do arquivo
+    junte as m soluções novas às k do arquivo e ordene
+    descarte as m piores
+fim-enquanto
+devolva a primeira solução do arquivo
+```
+
+. . .
+
+- A melhor solução **nunca é descartada**.
+- A pior do arquivo **nunca piora**.
+
+# Escolha e amostragem {background-color="#1f3b2d"}
+
+## Primeiro passo: o guia
+
+Cada formiga escolhe um **guia** no arquivo e sorteia valores em torno dele. A solução na posição
+$i$ tem peso
+
+$$
+w_i = \frac{1}{q k \sqrt{2\pi}} \, e^{-\frac{(i-1)^2}{2 q^2 k^2}},
+\qquad p_i = \frac{w_i}{\sum_{r=1}^{k} w_r}
+$$
+
+- $q > 0$ regula a preferência pelas **primeiras**.
+
+. . .
+
+- O peso depende só da **posição**, e não do valor de $f$: as probabilidades podem ser calculadas
+  uma vez, no início.
+- Só interessa a proporção entre os pesos: o fator antes da exponencial se **cancela**.
+
+## O efeito de $q$ na escolha do guia
+
+| $q$ | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| 0,1 | 57,0 | 34,6 | 7,7 | 0,6 | 0,0 | 0,0 | 0,0 | 0,0 | 0,0 | 0,0 |
+| 0,2 | 33,3 | 29,4 | 20,2 | 10,8 | 4,5 | 1,5 | 0,4 | 0,1 | 0,0 | 0,0 |
+| 1 | 11,4 | 11,4 | 11,2 | 10,9 | 10,6 | 10,1 | 9,5 | 8,9 | 8,3 | 7,6 |
+
+::: {.nota}
+Probabilidade (%) de cada posição do arquivo ser escolhida como guia, com $k = 10$.
+:::
+
+. . .
+
+- $q$ pequeno: quase sempre as **primeiras** posições.
+- $q$ grande: todas têm chances **parecidas**.
+
+## Segundo passo: o sorteio
+
+Com o guia $i$, cada variável $j$ é sorteada de uma **normal** de média $\mu = s_i^j$ e desvio-padrão
+
+$$
+\sigma = \xi \sum_{r=1}^{k} \frac{|s_r^j - s_i^j|}{k - 1}
+$$
+
+- É $\xi$ vezes a **distância média** do guia às outras soluções do arquivo, naquela variável.
+
+. . .
+
+A busca regula o próprio passo:
+
+- no começo, as soluções estão espalhadas, $\sigma$ é grande e a formiga **explora**;
+- quando elas se aproximam, $\sigma$ encolhe e a formiga **refina**.
+
+## Um exemplo com quatro soluções
+
+O arquivo contém 6, 5, 8 e 2, nessa ordem, e $\xi = 0{,}85$. O guia é o **primeiro**: $\mu = 6$ e
+
+$$
+\sigma = 0{,}85 \times \frac{|6-6| + |5-6| + |8-6| + |2-6|}{3}
+= 0{,}85 \times \frac{7}{3} = 1{,}983
+$$
+
+. . .
+
+A formiga sorteia de uma normal com média 6 e desvio 1,983: em cerca de **dois terços** das vezes, o
+valor cai entre 4 e 8.
+
+## Sorteio normal e função com vales
+
+:::: {.columns}
+::: {.column width="58%"}
+```c
+double normal(double mi, double sigma) {
+    double a = 1 - sorteio(), b = sorteio();
+    return mi + sigma * sqrt(-2 * log(a)) * cos(2 * PI * b);
+}
+```
+
+```c
+/* uma variavel, varios vales; minimo 0 em x = 6,5 */
+double objetivo(double x[]) {
+    double d = x[0] - 6.5;
+    return 0.15 * d * d + 1.5 * (1 - cos(2.4 * d));
+}
+```
+:::
+::: {.column width="42%"}
+- **Método de Box e Muller**: com dois sorteios $a$ e $b$ entre 0 e 1,
+  $\sqrt{-2 \ln a}\,\cos(2\pi b)$ tem distribuição normal, com média 0 e desvio 1.
+- Basta multiplicar por $\sigma$ e somar $\mu$.
+
+::: {.fragment}
+- A função a minimizar tem **vários vales** entre 0 e 10. O mais fundo está em $x = 6{,}5$, onde
+  ela vale 0.
+:::
+:::
+::::
+
+::: {.oculto}
+```{.c #co-sorteio}
+#include <stdio.h>
+#include <math.h>
+
+#define PI 3.14159265358979
+
+unsigned int semente = 42;
+
+double sorteio(void) {           /* numero em [0, 1) */
+    semente = (semente * 1103515245u + 12345u) & 0x7fffffffu;
+    return semente / 2147483648.0;
+}
+
+/* sorteio com distribuicao normal, media mi e desvio sigma */
+double normal(double mi, double sigma) {
+    double a = 1 - sorteio(), b = sorteio();
+    return mi + sigma * sqrt(-2 * log(a)) * cos(2 * PI * b);
+}
+```
+:::
+
+::: {.oculto}
+```{.c #co-vales}
+/* uma variavel, varios vales; minimo 0 em x = 6,5 */
+double objetivo(double x[]) {
+    double d = x[0] - 6.5;
+    return 0.15 * d * d + 1.5 * (1 - cos(2.4 * d));
+}
+```
+:::
+
+## O arquivo em C
+
+:::: {.columns}
+::: {.column width="56%"}
+```c
+struct solucao {
+    double x[MAXN];
+    double f;
+};
+
+/* ordenado: arq[0] e a melhor */
+struct solucao arq[MAXK + 1];
+
+void insere(struct solucao s, int usadas) {
+    int i = usadas;
+    while (i > 0 && arq[i - 1].f > s.f) {
+        arq[i] = arq[i - 1];
+        i--;
+    }
+    arq[i] = s;
+}
+```
+:::
+::: {.column width="44%"}
+- Um vetor de estruturas, **sempre em ordem**.
+- `insere` põe a solução no lugar certo, empurrando as piores; a que passa da última posição **se
+  perde**.
+- `inicia` calcula as probabilidades `p` e preenche o arquivo com soluções ao acaso.
+- Valores iniciais: $n = 1$, $k = 10$, $m = 2$, $q = 0{,}2$ e $\xi = 0{,}85$.
+:::
+::::
+
+::: {.oculto}
+```{.c #co-arquivo}
+#define MAXK 100                 /* maior arquivo */
+#define MAXN 10                  /* maior numero de variaveis */
+
+struct solucao {
+    double x[MAXN];
+    double f;
+};
+
+struct solucao arq[MAXK + 1];    /* ordenado: arq[0] e a melhor */
+double p[MAXK];                  /* probabilidade de cada posicao */
+double inf[MAXN], sup[MAXN];     /* limites das variaveis */
+int n = 1, k = 10, m = 2;        /* variaveis, arquivo, formigas */
+double q = 0.2, csi = 0.85;
+
+/* poe s no lugar certo; se ja ha 'usadas' = k, a pior sai */
+void insere(struct solucao s, int usadas) {
+    int i = usadas;
+    while (i > 0 && arq[i - 1].f > s.f) {
+        arq[i] = arq[i - 1];
+        i--;
+    }
+    arq[i] = s;
+}
+
+void inicia(void) {
+    int i, j;
+    double soma = 0;
+    struct solucao s;
+
+    for (i = 0; i < k; i++) {    /* pesos pela posicao */
+        p[i] = exp(-(i * i) / (2 * q * q * k * k));
+        soma += p[i];
+    }
+    for (i = 0; i < k; i++)
+        p[i] /= soma;
+    for (i = 0; i < k; i++) {    /* solucoes ao acaso */
+        for (j = 0; j < n; j++)
+            s.x[j] = inf[j] + sorteio() * (sup[j] - inf[j]);
+        s.f = objetivo(s.x);
+        insere(s, i);
+    }
+}
+```
+:::
+
+## Uma iteração em C
+
+:::: {.columns}
+::: {.column width="58%"}
+```c
+void itera(void) {
+    struct solucao nova[10];
+    int a, i, j;
+    for (a = 0; a < m; a++) {
+        i = escolheguia();
+        for (j = 0; j < n; j++) {
+            nova[a].x[j] = normal(arq[i].x[j],
+                                  desvio(i, j));
+            if (nova[a].x[j] < inf[j])
+                nova[a].x[j] = inf[j];
+            if (nova[a].x[j] > sup[j])
+                nova[a].x[j] = sup[j];
+        }
+        nova[a].f = objetivo(nova[a].x);
+    }
+    for (a = 0; a < m; a++)  /* as m piores saem */
+        insere(nova[a], k);
+}
+```
+:::
+::: {.column width="42%"}
+- As $m$ soluções são construídas **antes** de qualquer uma entrar no arquivo: todas as formigas
+  consultam a mesma memória.
+- Um valor fora dos limites é trazido para o **limite** mais próximo.
+- Cada inserção descarta a pior solução.
+:::
+::::
+
+::: {.oculto}
+```{.c #co-constroi}
+/* distancia media da solucao i as outras, na variavel j */
+double desvio(int i, int j) {
+    int r;
+    double soma = 0;
+    for (r = 0; r < k; r++)
+        soma += fabs(arq[r].x[j] - arq[i].x[j]);
+    return csi * soma / (k - 1);
+}
+
+int escolheguia(void) {
+    double u = sorteio(), ac = p[0];
+    int i = 0;
+    while (i < k - 1 && ac <= u)
+        ac += p[++i];
+    return i;
+}
+
+void itera(void) {
+    struct solucao nova[10];
+    int a, i, j;
+
+    for (a = 0; a < m; a++) {
+        i = escolheguia();
+        for (j = 0; j < n; j++) {
+            nova[a].x[j] = normal(arq[i].x[j], desvio(i, j));
+            if (nova[a].x[j] < inf[j])
+                nova[a].x[j] = inf[j];
+            if (nova[a].x[j] > sup[j])
+                nova[a].x[j] = sup[j];
+        }
+        nova[a].f = objetivo(nova[a].x);
+    }
+    for (a = 0; a < m; a++)      /* as m piores saem */
+        insere(nova[a], k);
+}
+```
+:::
+
+## A busca em uma variável
+
+::: {.alto}
+```{.c .executavel inclui="co-sorteio co-vales co-arquivo co-constroi"}
+//... incluir aqui as declaracoes e funcoes anteriores
+int main(void) {
+    int t;
+
+    inf[0] = 0;
+    sup[0] = 10;
+    inicia();
+    printf("  t  melhor x      f     pior f   desvio\n");
+    for (t = 0; t <= 60; t++) {
+        if (t % 10 == 0)
+            printf("%3d  %8.5f  %.5f  %.5f  %.5f\n", t, arq[0].x[0],
+                   arq[0].f, arq[k - 1].f, desvio(0, 0));
+        itera();
+    }
+    return 0;
+}
+```
+:::
+
+## A colônia fecha o foco
+
+![O arquivo de soluções e a densidade que ele define. Em ocre, a melhor solução.](images/co-arquivo.png){width="58%" fig-alt="Três pares de gráficos. Na iteração 0, dez pontos espalhados pela função com vários vales, e a densidade larga. Na iteração 10, os pontos estão no vale principal e nos dois vizinhos. Na iteração 20, estão todos no vale principal, e a densidade é um pico estreito em 6,5."}
+
+Em 30 iterações, o melhor $x$ já é 6,502. O desvio começa em **1,6** e, na iteração 40, está em
+**0,0005**.
+
+## O arquivo e a densidade
+
+::: {.simulador tipo="continuo" funcao="vales" controles="completo"}
+Círculos: as soluções guardadas; verdes, as novas. Embaixo, onde a próxima deve cair.
+:::
+
+## Mil buscas para cada combinação
+
+::: {.alto}
+```{.c .executavel inclui="co-sorteio co-vales co-arquivo co-constroi"}
+//... incluir aqui as declaracoes e funcoes anteriores
+int main(void) {
+    double qs[4] = {0.01, 0.1, 0.2, 1}, cs[3] = {0.4, 0.85, 1.2};
+    int a, b, s, t, certas;
+
+    inf[0] = 0;
+    sup[0] = 10;
+    printf("            q=0,01  q=0,1  q=0,2  q=1\n");
+    for (b = 0; b < 3; b++) {
+        csi = cs[b];
+        printf("csi = %.2f", csi);
+        for (a = 0; a < 4; a++) {
+            q = qs[a];
+            certas = 0;
+            for (s = 0; s < 1000; s++) {
+                inicia();
+                for (t = 0; t < 60; t++)
+                    itera();
+                if (arq[0].f < 0.01)
+                    certas++;
+            }
+            printf(" %6d", certas);
+        }
+        printf("\n");
+    }
+    return 0;
+}
+```
+:::
+
+::: {.nota}
+Em quantas das 1.000 buscas a melhor solução chegou ao vale mais fundo.
+:::
+
+## O efeito de $q$ e de $\xi$
+
+Os dois regulam o equilíbrio entre **explorar** e **refinar**:
+
+- com $q$ **pequeno**, quase todas as formigas seguem a melhor solução. Se ela está no vale errado,
+  as outras vão junto;
+- com $\xi$ **pequeno**, os sorteios caem perto do guia, o arquivo encolhe depressa e a busca pode
+  parar num vale qualquer.
+
+. . .
+
+Quanto **maior** $\xi$, mais **lenta** a convergência: $\xi$ pequeno tem o efeito de uma evaporação
+rápida.
+
+. . .
+
+Nesta função, explorar mais quase sempre ajudou: ela tem uma variável só, e 60 iterações bastam. Com
+mais variáveis, explorar **tem preço**.
+
+## Três funções de teste
+
+Cada variável entre $-5$ e 5; mínimo 0.
+
+- **Esfera**, $\sum x_j^2$: um só vale, redondo.
+
+. . .
+
+- **Rastrigin**, $\sum \left(x_j^2 - 10\cos(2\pi x_j) + 10\right)$: a esfera coberta de vales
+  menores, em quantidade que cresce **exponencialmente** com $n$.
+
+. . .
+
+- **Rosenbrock**, $\sum \left(100\,(x_{j+1} - x_j^2)^2 + (1 - x_j)^2\right)$: um vale estreito e
+  curvo, em que uma variável **depende da outra**.
+
+## Mais variáveis
+
+| Função | $n$ | Sorteio puro | $q = 0{,}0001$ | $q = 0{,}1$ | $q = 0{,}5$ |
+|---|:-:|:-:|:-:|:-:|:-:|
+| Esfera | 2 | 0,0016 | 0 | 0 | 0 |
+| | 10 | 11 | 0 | 0 | 0 |
+| Rastrigin | 2 | 0,31 | 0 (17) | 0 (28) | 0 (30) |
+| | 5 | 17 | 5,0 (0) | 0,99 (8) | 4,1 (0) |
+| | 10 | 71 | 24 (0) | 32 (0) | 38 (0) |
+| Rosenbrock | 2 | 0,019 | 0 | 0 | 0 |
+| | 5 | 73 | 0,053 | 0,24 | 1,3 |
+| | 10 | 2.800 | 1,7 | 4,5 | 6,7 |
+
+::: {.nota}
+Mediana do melhor valor em 30 execuções de 10.000 avaliações; $k = 50$, $m = 2$, $\xi = 0{,}85$. Abaixo
+de $10^{-6}$ aparece 0. Entre parênteses, execuções que chegaram ao mínimo de Rastrigin.
+:::
+
+## Três leituras
+
+- **O algoritmo aprende**: com as mesmas 10.000 avaliações, o sorteio puro fica muito atrás em todos
+  os casos.
+
+. . .
+
+- **O melhor $q$ depende da função e do orçamento.** Em Rastrigin com 2 variáveis, o maior acertou
+  sempre; com 10, não teve tempo de convergir, e o menor terminou à frente, embora longe do mínimo.
+
+. . .
+
+- **Rosenbrock é difícil por outro motivo.** Cada variável é sorteada **em separado**, e o algoritmo
+  não vê que elas precisam mudar juntas.
+
+# Tratamento de restrições {background-color="#1f3b2d"}
+
+## Três geradores, 450 MW
+
+Devem produzir juntos 450 MW, cada um entre 50 e 250 MW, com custos por hora
+
+$$
+F_1 = 0{,}02P_1^2 + 10P_1, \quad F_2 = 0{,}04P_2^2 + 8P_2, \quad F_3 = 0{,}03P_3^2 + 9P_3
+$$
+
+. . .
+
+- **Limites** são fáceis: `itera` já traz para o limite o valor que escapa. O defeito é acumular
+  soluções exatamente **sobre** o limite.
+
+. . .
+
+- **Igualdade**: a chance de três números reais sorteados somarem **exatamente** 450 é zero.
+  Nenhuma formiga acertaria por acaso.
+
+::: {.oculto}
+```{.c #co-geradores}
+#define DEMANDA 450
+
+double custo(double x[]) {       /* em R$ por hora */
+    return 0.02 * x[0] * x[0] + 10 * x[0]
+         + 0.04 * x[1] * x[1] + 8 * x[1]
+         + 0.03 * x[2] * x[2] + 9 * x[2];
+}
+```
+:::
+
+## Penalidade
+
+Cobrar uma **multa** proporcional ao erro e minimizar o custo mais a multa:
+
+$$
+f'(P) = f(P) + c \left| P_1 + P_2 + P_3 - 450 \right|
+$$
+
+```c
+double c;   /* preco de cada MW errado */
+
+double objetivo(double x[]) {
+    return custo(x) + c * fabs(x[0] + x[1] + x[2] - DEMANDA);
+}
+```
+
+. . .
+
+Que valor dar a $c$?
+
+::: {.oculto}
+```{.c #co-penalidade}
+double c;                        /* preco de cada MW errado */
+
+double objetivo(double x[]) {
+    return custo(x) + c * fabs(x[0] + x[1] + x[2] - DEMANDA);
+}
+```
+:::
+
+## Cinco valores para a multa
+
+::: {.alto}
+```{.c .executavel inclui="co-sorteio co-geradores co-penalidade co-arquivo co-constroi"}
+//... incluir aqui as declaracoes e funcoes anteriores
+int main(void) {
+    double cs[5] = {5, 15, 20, 100, 10000};
+    int i, j, t;
+
+    n = 3;
+    k = 50;
+    for (j = 0; j < n; j++) {
+        inf[j] = 50;
+        sup[j] = 250;
+    }
+    printf("      c     P1     P2     P3   soma    custo\n");
+    for (i = 0; i < 5; i++) {
+        c = cs[i];
+        inicia();
+        for (t = 0; t < 2000; t++)
+            itera();
+        printf("%7.0f", c);
+        for (j = 0; j < n; j++)
+            printf(" %6.2f", arq[0].x[j]);
+        printf(" %6.2f  %7.2f\n",
+               arq[0].x[0] + arq[0].x[1] + arq[0].x[2],
+               custo(arq[0].x));
+    }
+    return 0;
+}
+```
+:::
+
+## O preço certo da multa
+
+- $c = 5$: o algoritmo desliga quase tudo e **paga a multa**. Produz 150 MW, o mínimo possível. É a
+  resposta certa para a pergunta que fizemos. Com $c = 15$, ainda falta energia.
+- $c = 20$: a demanda é atendida, e o custo fica **perto do ótimo**.
+- $c = 100$ e $c = 10.000$: o custo **piora**. Qualquer passo que saia da igualdade custa caro, e as
+  formigas ficam presas.
+
+. . .
+
+No ótimo, produzir mais 1 MW custa R\$ 17,54 em qualquer dos geradores. Se a multa por MW é menor que
+isso, vale a pena **não entregar**.
+
+. . .
+
+Em geral, esse preço não é conhecido, e acertar $c$ vira **mais um ajuste**.
+
+## Reparo
+
+:::: {.columns}
+::: {.column width="56%"}
+```c
+double objetivo(double x[]) {
+    double falta = 0;
+
+    x[2] = DEMANDA - x[0] - x[1];
+    if (x[2] < 50)
+        falta = 50 - x[2];
+    if (x[2] > 250)
+        falta = x[2] - 250;
+    return custo(x) + 1000 * falta;
+}
+```
+:::
+::: {.column width="44%"}
+Não sortear o que se pode **calcular**:
+
+- $P_1$ e $P_2$ são sorteados;
+- $P_3 = 450 - P_1 - P_2$ está determinado, e a igualdade vale **sempre**;
+- resta o **limite** de $P_3$, que recebe a multa.
+:::
+::::
+
+::: {.oculto}
+```{.c #co-reparo}
+/* o gerador 3 produz o que falta; fora dos limites, penaliza */
+double objetivo(double x[]) {
+    double falta = 0;
+
+    x[2] = DEMANDA - x[0] - x[1];
+    if (x[2] < 50)
+        falta = 50 - x[2];
+    if (x[2] > 250)
+        falta = x[2] - 250;
+    return custo(x) + 1000 * falta;
+}
+```
+:::
+
+## Duas variáveis em vez de três
+
+::: {.alto}
+```{.c .executavel inclui="co-sorteio co-geradores co-reparo co-arquivo co-constroi"}
+//... incluir aqui as declaracoes e funcoes anteriores
+int main(void) {
+    int j, t;
+
+    n = 2;                       /* so P1 e P2 sao sorteados */
+    k = 50;
+    for (j = 0; j < n; j++) {
+        inf[j] = 50;
+        sup[j] = 250;
+    }
+    inicia();
+    for (t = 0; t <= 400; t++) {
+        if (t % 100 == 0)
+            printf("%3d  P = %.2f %.2f %.2f  custo %.3f\n", t,
+                   arq[0].x[0], arq[0].x[1], arq[0].x[2], arq[0].f);
+        itera();
+    }
+    return 0;
+}
+```
+:::
+
+## Construir em vez de punir
+
+- Em 100 iterações, o custo já é 6.005,80; em 300, **6.005,77**.
+- Cada potência fica a menos de 0,02 MW do valor exato.
+
+. . .
+
+É a ideia das formigas do caixeiro viajante, que constroem apenas rotas válidas: quando é possível
+**construir** a solução viável, isso costuma ser melhor que **punir** a inviável.
+
+. . .
+
+Nem sempre é possível: no despacho econômico (Aula 13), com até treze geradores, os dois recursos
+voltam.
+
+## Exercícios
+
+1. Um arquivo com $k = 5$ e uma variável contém, em ordem, 3, 4, 2, 7 e 4. Com $\xi = 1$, calcule
+   $\sigma$ para o guia 1 e para o guia 4. Por que são diferentes?
+2. Calcule as probabilidades de escolha do guia para $k = 3$ e $q = 0{,}5$.
+3. O que acontece com a busca se todas as soluções do arquivo ficarem iguais? Ela pode sair dessa
+   situação?
+4. Altere o primeiro programa para minimizar $f(x) = x^4 - 4x^2 + x$ entre $-2{,}5$ e $2{,}5$. Em
+   quantas de 100 execuções a colônia acha o menor dos dois vales?
+5. No programa do reparo, use uma demanda de 700 MW. Que gerador atinge o limite? A solução continua
+   viável?
+
+::: {.nota}
+A lista completa está no capítulo; as respostas, no Apêndice B.
+:::
+
+## Experimente aqui
+
+::: {.alto}
+```{.c .executavel inclui="co-sorteio co-prototipo co-arquivo co-constroi" entrada="2 0.1"}
+//... incluir aqui as declaracoes e funcoes anteriores
+double objetivo(double x[]) {    /* Rastrigin; troque a funcao */
+    int j;
+    double soma = 0;
+    for (j = 0; j < n; j++)
+        soma += x[j] * x[j] - 10 * cos(2 * PI * x[j]) + 10;
+    return soma;
+}
+
+int main(void) {
+    int j, t;
+
+    scanf("%d %lf", &n, &q);     /* n ate 10; experimente 5 0.5 */
+    k = 50;
+    for (j = 0; j < n; j++) {
+        inf[j] = -5;
+        sup[j] = 5;
+    }
+    inicia();
+    for (t = 0; t <= 5000; t++) {
+        if (t % 500 == 0)
+            printf("%4d  melhor %.6f  pior %.6f\n",
+                   t, arq[0].f, arq[k - 1].f);
+        itera();
+    }
+    return 0;
+}
+```
+:::
+
+::: {.oculto}
+```{.c #co-prototipo}
+double objetivo(double x[]);
+```
+:::

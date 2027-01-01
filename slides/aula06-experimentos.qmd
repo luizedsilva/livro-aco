@@ -1,0 +1,876 @@
+---
+title: "Convergência, parâmetros e experimentos"
+subtitle: "Inteligência de Bando · Aula 6"
+---
+
+## Objetivos da aula
+
+- Medir a **convergência** da colônia pela distância entre as rotas e pelo fator de ramificação
+- Escolher **parâmetros** sem se enganar com as instâncias de teste
+- Descrever os resultados de um algoritmo que **sorteia**
+- Comparar dois algoritmos com um **teste de permutação**, em várias instâncias
+
+::: {.nota}
+Material completo: [Capítulo 6 do livro](https://luizedsilva.github.io/livro-aco/chapters/6-convergencia-parametros-e-experimentos.html)
+:::
+
+## Uma execução azarada
+
+Na Aula 5, em 60 iterações, o MAX-MIN chegou a **35,32**, e o Ant System, a **34,42**. Parece claro
+que o primeiro perdeu.
+
+. . .
+
+Repita o MAX-MIN com outras 20 sementes:
+
+- a **pior** execução dá 35,18;
+- mais da metade chega ao ótimo, 34,38.
+
+. . .
+
+Um algoritmo que sorteia não tem *um* resultado; tem uma **distribuição** de resultados.
+
+. . .
+
+A pergunta de todo trabalho com metaheurísticas: este algoritmo é **melhor** que aquele?
+
+# Diversificação e intensificação {background-color="#1f3b2d"}
+
+## Duas tarefas, o mesmo tempo
+
+- **Diversificar**: visitar regiões novas do espaço de soluções, para não perder uma região boa.
+- **Intensificar**: procurar em volta das melhores soluções conhecidas, para refiná-las.
+
+. . .
+
+Nos extremos:
+
+- só diversificar é um **sorteio**;
+- só intensificar para no **primeiro ótimo local**.
+
+. . .
+
+O usual é diversificar no início, quando pouco se sabe, e intensificar no fim. Na colônia, a
+passagem acontece **sozinha**: o feromônio começa igual em toda parte e se concentra aos poucos.
+
+## Os botões que controlam o ritmo
+
+| O que muda | Intensifica | Diversifica |
+|---|---|---|
+| peso do feromônio, $\alpha$ | aumentar | diminuir |
+| peso da visibilidade, $\beta$ | aumentar | diminuir |
+| evaporação, $\rho$ | aumentar | diminuir |
+| decisões diretas do ACS, $q_0$ | aumentar | diminuir |
+| quem deposita | só a melhor rota | todas as formigas |
+| limite inferior do MAX-MIN | baixar | subir |
+| reinício do feromônio | | reiniciar |
+
+. . .
+
+Aumentar a evaporação **intensifica**: o feromônio antigo some depressa, e restam as rotas mais
+recentes, que a colônia passa a repetir.
+
+# Medidas de convergência {background-color="#1f3b2d"}
+
+## Distância entre duas rotas
+
+O comprimento da melhor rota não diz se a colônia **ainda explora**. Olhamos para as rotas: quantas
+arestas de uma não estão na outra?
+
+$$
+d(s, s') = n - |\{(i,j) : (i,j) \in s \text{ e } (i,j) \in s'\}|
+$$
+
+. . .
+
+Nas seis cidades, as rotas 4, 3, 2, 1, 5, 6 e 3, 4, 6, 5, 2, 1:
+
+- têm em comum as arestas 3–4, 1–2, 5–6 e 4–6; logo, $d = 6 - 4 = 2$.
+
+. . .
+
+A **média** entre todos os pares de formigas mede a diversidade da colônia. Se é zero, todas
+fizeram a mesma rota.
+
+::: {.nota}
+Stützle e Hoos (2000).
+:::
+
+## Fator de ramificação
+
+Olha para as opções que o **feromônio** ainda deixa abertas. Em cada cidade $i$, contamos as arestas
+com
+
+$$
+\tau_{ij} \geq \tau_i^{min} + \lambda\,(\tau_i^{max} - \tau_i^{min})
+$$
+
+e tiramos a **média** das cidades.
+
+- $\tau_i^{max}$ e $\tau_i^{min}$: o maior e o menor feromônio das arestas de $i$.
+- $\lambda$ é pequeno, por exemplo 0,05.
+
+. . .
+
+Uma rota usa **duas** arestas por cidade: um fator próximo de 2 quer dizer que a colônia já
+decidiu.
+
+::: {.nota}
+Gambardella e Dorigo (1995).
+:::
+
+## As medidas em C
+
+:::: {.columns}
+::: {.column width="56%"}
+```c
+int distancia(int r[], int s[]) {
+    int viz[N][2], i, a, b, comuns = 0;
+
+    for (i = 0; i < N; i++) { /* vizinhos em s */
+        viz[s[i]][0] = s[(i + N - 1) % N];
+        viz[s[i]][1] = s[(i + 1) % N];
+    }
+    for (i = 0; i < N; i++) {
+        a = r[i];
+        b = r[(i + 1) % N];
+        if (viz[a][0] == b || viz[a][1] == b)
+            comuns++;
+    }
+    return N - comuns;
+}
+```
+:::
+::: {.column width="44%"}
+- `viz` guarda os dois **vizinhos** de cada cidade na rota `s`.
+- Cada aresta de `r` é conferida em tempo constante: a distância custa um tempo proporcional a
+  $n$, e não a $n^2$.
+- `distanciamedia` percorre todos os pares de formigas.
+- `ramificacao` faz a contagem do slide anterior.
+:::
+::::
+
+::: {.oculto}
+```{.c #ex-base}
+#include <stdio.h>
+#include <math.h>
+
+#define N 20                     /* numero de cidades */
+#define M 20                     /* numero de formigas */
+
+double x[N], y[N], d[N][N], tau[N][N], total[N][N];
+double alfa = 1, beta = 2, rho = 0.1;
+int rota[M][N];                  /* a rota de cada formiga */
+double comp[M];                  /* o comprimento de cada rota */
+int melhorrota[N];               /* a melhor rota ate aqui */
+double melhor = 1e30;
+unsigned int semente = 42;
+
+double sorteio(void) {           /* numero em [0, 1) */
+    semente = (semente * 1103515245u + 12345u) & 0x7fffffffu;
+    return semente / 2147483648.0;
+}
+
+void sorteiacidades(void) {      /* e calcula as distancias */
+    int i, j;
+    double dx, dy;
+    for (i = 0; i < N; i++) {
+        x[i] = (int) (sorteio() * 100 + 0.5) / 10.0;
+        y[i] = (int) (sorteio() * 100 + 0.5) / 10.0;
+    }
+    for (i = 0; i < N; i++)
+        for (j = 0; j < N; j++) {
+            dx = x[i] - x[j];
+            dy = y[i] - y[j];
+            d[i][j] = sqrt(dx * dx + dy * dy);
+        }
+}
+
+double comprimento(int r[]) {
+    int i;
+    double c = 0;
+    for (i = 0; i < N; i++)
+        c += d[r[i]][r[(i + 1) % N]];
+    return c;
+}
+
+double vizinhomaisproximo(void) {
+    int visitada[N] = {1}, r[N] = {0}, passo, i, j, prox;
+    for (passo = 1; passo < N; passo++) {
+        i = r[passo - 1];
+        prox = -1;
+        for (j = 0; j < N; j++)
+            if (!visitada[j] && (prox < 0 || d[i][j] < d[i][prox]))
+                prox = j;
+        r[passo] = prox;
+        visitada[prox] = 1;
+    }
+    return comprimento(r);
+}
+
+void calculatotal(void) {
+    int i, j;
+    for (i = 0; i < N; i++)
+        for (j = 0; j < N; j++)
+            total[i][j] = i == j ? 0
+                : pow(tau[i][j], alfa) * pow(1 / d[i][j], beta);
+}
+
+void iniciaferomonio(double valor) {
+    int i, j;
+    for (i = 0; i < N; i++)
+        for (j = 0; j < N; j++)
+            tau[i][j] = i == j ? 0 : valor;
+    calculatotal();
+}
+
+int escolheproximo(int i, int visitada[]) {
+    int j, livres = 0, ultima = -1;
+    double soma = 0, r, acumulado = 0;
+    for (j = 0; j < N; j++)
+        if (!visitada[j]) {
+            soma += total[i][j];
+            livres++;
+            ultima = j;
+        }
+    if (livres == 1)
+        return ultima;
+    r = sorteio() * soma;
+    for (j = 0; j < N; j++)
+        if (!visitada[j]) {
+            acumulado += total[i][j];
+            if (acumulado > r)
+                return j;
+        }
+    return ultima;
+}
+
+void constroisolucoes(void) {
+    int visitada[M][N] = {{0}};
+    int k, passo, j;
+    for (k = 0; k < M; k++) {
+        rota[k][0] = (int) (sorteio() * N);
+        visitada[k][rota[k][0]] = 1;
+    }
+    for (passo = 1; passo < N; passo++)
+        for (k = 0; k < M; k++) {
+            j = escolheproximo(rota[k][passo - 1], visitada[k]);
+            rota[k][passo] = j;
+            visitada[k][j] = 1;
+        }
+    for (k = 0; k < M; k++)
+        comp[k] = comprimento(rota[k]);
+}
+
+void evapora(void) {
+    int i, j;
+    for (i = 0; i < N; i++)
+        for (j = 0; j < N; j++)
+            tau[i][j] = (1 - rho) * tau[i][j];
+}
+
+/* soma q ao feromonio das arestas da rota r */
+void deposita(int r[], double q) {
+    int i, a, b;
+    for (i = 0; i < N; i++) {
+        a = r[i];
+        b = r[(i + 1) % N];
+        tau[a][b] += q;
+        tau[b][a] = tau[a][b];
+    }
+}
+
+/* acha a melhor formiga da iteracao e guarda a melhor rota */
+int melhordaiteracao(void) {
+    int i, k, ib = 0;
+    for (k = 1; k < M; k++)
+        if (comp[k] < comp[ib])
+            ib = k;
+    if (comp[ib] < melhor) {
+        melhor = comp[ib];
+        for (i = 0; i < N; i++)
+            melhorrota[i] = rota[ib][i];
+    }
+    return ib;
+}
+
+void mostra(int t) {
+    int k;
+    double soma = 0;
+    for (k = 0; k < M; k++)
+        soma += comp[k];
+    printf("%3d  media %.2f  melhor %.2f\n", t, soma / M, melhor);
+}
+
+double taumax, taumin;
+
+void calculalimites(double comprimentomelhor) {
+    taumax = 1 / (rho * comprimentomelhor);
+    taumin = taumax / (2 * N);
+}
+
+void atualizammas(int ib) {
+    int i, j;
+    evapora();
+    deposita(rota[ib], 1 / comp[ib]);
+    calculalimites(melhor);
+    for (i = 0; i < N; i++)
+        for (j = 0; j < N; j++)
+            if (i != j) {
+                if (tau[i][j] > taumax)
+                    tau[i][j] = taumax;
+                if (tau[i][j] < taumin)
+                    tau[i][j] = taumin;
+            }
+    calculatotal();
+}
+```
+:::
+
+::: {.oculto}
+```{.c #ex-medidas}
+/* numero de arestas da rota r que nao estao na rota s */
+int distancia(int r[], int s[]) {
+    int viz[N][2], i, a, b, comuns = 0;
+
+    for (i = 0; i < N; i++) {            /* os dois vizinhos em s */
+        viz[s[i]][0] = s[(i + N - 1) % N];
+        viz[s[i]][1] = s[(i + 1) % N];
+    }
+    for (i = 0; i < N; i++) {
+        a = r[i];
+        b = r[(i + 1) % N];
+        if (viz[a][0] == b || viz[a][1] == b)
+            comuns++;
+    }
+    return N - comuns;
+}
+
+/* media sobre todos os pares de formigas */
+double distanciamedia(void) {
+    int k, l;
+    double soma = 0;
+    for (k = 0; k < M; k++)
+        for (l = k + 1; l < M; l++)
+            soma += distancia(rota[k], rota[l]);
+    return soma / (M * (M - 1) / 2);
+}
+
+/* numero medio de arestas com feromonio relevante por cidade */
+double ramificacao(double lambda) {
+    int i, j, conta = 0;
+    double maior, menor;
+    for (i = 0; i < N; i++) {
+        maior = 0;
+        menor = 1e30;
+        for (j = 0; j < N; j++)
+            if (j != i) {
+                if (tau[i][j] > maior)
+                    maior = tau[i][j];
+                if (tau[i][j] < menor)
+                    menor = tau[i][j];
+            }
+        for (j = 0; j < N; j++)
+            if (j != i
+                && tau[i][j] >= menor + lambda * (maior - menor))
+                conta++;
+    }
+    return (double) conta / N;
+}
+```
+:::
+
+## Medindo a colônia
+
+::: {.alto}
+```{.c .executavel inclui="ex-base ex-medidas" entrada="1 4 0.1"}
+//... incluir aqui a base e as medidas
+int main(void) {
+    int versao, t, k, ib;
+
+    /* 1: Ant System; 2: MAX-MIN */
+    scanf("%d %lf %lf", &versao, &alfa, &rho);
+    sorteiacidades();
+    semente = 42;
+    calculalimites(vizinhomaisproximo());
+    iniciaferomonio(versao == 1 ? M / vizinhomaisproximo() : taumax);
+    printf("  t  melhor  distancia  ramificacao\n");
+    for (t = 1; t <= 100; t++) {
+        constroisolucoes();
+        ib = melhordaiteracao();
+        if (versao == 1) {
+            evapora();
+            for (k = 0; k < M; k++)
+                deposita(rota[k], 1 / comp[k]);
+            calculatotal();
+        } else
+            atualizammas(ib);
+        if (t == 1 || t % 10 == 0)
+            printf("%3d %7.2f %10.1f %12.1f\n",
+                   t, melhor, distanciamedia(), ramificacao(0.05));
+    }
+    return 0;
+}
+```
+:::
+
+::: {.nota}
+Entrada: o algoritmo (1, Ant System; 2, MAX-MIN), $\alpha$ e $\rho$.
+:::
+
+## A estagnação, agora medida
+
+Ant System com $\alpha = 4$:
+
+- a melhor rota, 34,42, aparece nas primeiras **dez** iterações e não melhora mais;
+- a distância continua caindo, até **zero** na iteração 80;
+- o fator de ramificação cai até **2**.
+
+. . .
+
+Todas as formigas fazem a **mesma rota**. O feromônio já não deixa sair dela, e esperar mais não
+adianta: a colônia parou a **0,04** do ótimo, 34,38.
+
+## Três configurações
+
+![Uma execução com 20 cidades.](images/ex-convergencia.png){width="65%" fig-alt="Dois gráficos por iteração. Com Ant System e alfa 4, a distância cai a zero perto da iteração 80, e a ramificação chega a 2. Com alfa 1, a distância fica perto de 8. O MAX-MIN fica entre os dois no fim, com distância próxima de 5."}
+
+No MAX-MIN, a ramificação está perto de 2, mas a distância **não vai a zero**: o limite inferior
+mantém todas as arestas possíveis.
+
+## A ramificação pede cuidado
+
+No MAX-MIN, ela cai a 2 já na **segunda** iteração e depois volta a subir.
+
+. . .
+
+- A colônia não convergiu ali: só as arestas de uma rota tinham recebido depósito, e as outras
+  valiam **90%** delas.
+- A medida é **relativa** ao maior e ao menor feromônio da cidade: não vê se a diferença entre eles
+  é grande ou pequena.
+
+. . .
+
+Por isso convém ter as **duas** medidas.
+
+## Convergir não é acertar
+
+- A distância diz que as formigas **concordam**, não que têm razão.
+
+. . .
+
+- Convergir depressa é bom se o tempo é curto; se é longo, pode ser um **defeito**.
+
+. . .
+
+- Uma curva de convergência mais rápida **não basta** para dizer que um algoritmo é melhor.
+
+## A colônia converge
+
+::: {.simulador tipo="colonia" modo="as" tamanho="20" grafico="distancia" controles="completo"}
+O gráfico mostra quantas arestas, em média, diferem entre as rotas de duas formigas.
+:::
+
+# Escolha de parâmetros {background-color="#1f3b2d"}
+
+## Um parâmetro de cada vez?
+
+É tentador: fixar $\beta = 2$, achar o melhor $\rho$, fixar esse $\rho$, procurar $\beta$.
+
+- O método falha quando os parâmetros **interagem**: o melhor valor de um depende do outro. Na
+  colônia, eles interagem.
+
+. . .
+
+A **busca em grade** testa todas as combinações. Para tirar a média de instâncias diferentes, usa-se
+o **desvio** em relação à melhor rota conhecida de cada uma:
+
+$$
+\text{desvio} = 100 \times \frac{L - L_{ref}}{L_{ref}}
+$$
+
+. . .
+
+Quando o ótimo é conhecido, como nas instâncias da TSPLIB, ele é a referência.
+
+::: {.nota}
+TSPLIB: Reinelt (1991).
+:::
+
+## A grade de β e ρ
+
+![O desvio médio (%) do MAX-MIN conforme β e ρ, com dois orçamentos. Em negrito, o menor de cada um.](images/ex-parametros.png){width="75%" fig-alt="Duas grades de cinco por cinco. Com mil rotas, os desvios vão de 150,5 com beta 1 e rho 0,02 a 1,0 com beta 5 e rho 0,5. Com dez mil rotas, vão de 41,2 a 0,4, e quase todas as células com beta 3 ou mais ficam abaixo de 1."}
+
+Dez instâncias de 50 cidades, com duas execuções em cada uma.
+
+## Três lições da grade
+
+1. **Há interação.** Com 10.000 rotas e $\beta = 1$, o melhor $\rho$ é 0,1, e $\rho = 0{,}5$ mais que
+   dobra o desvio. Com $\beta = 5$, qualquer $\rho$ de 0,05 em diante dá quase o mesmo.
+
+. . .
+
+2. **O orçamento muda a resposta.** Com 1.000 rotas, a evaporação lenta é desastrosa: a colônia não
+   tem tempo de aprender.
+
+. . .
+
+3. **Há uma região boa, não um ponto.** As diferenças entre as células de 0,4 a 0,6 são menores que a
+   variação de uma execução para outra.
+
+## Treinar e testar
+
+Ajustar os parâmetros nas mesmas instâncias em que se mostra o resultado é como dar a prova para o
+aluno estudar: o resultado fica **otimista**.
+
+- **Treino**: aqui se escolhem os parâmetros.
+- **Teste**: instâncias que não foram usadas antes; mede-se **uma vez**.
+
+. . .
+
+A grade é o treino, e sugere trocar $\beta = 2$ por $\beta = 5$, com $\rho = 0{,}1$. Em **30
+instâncias novas**:
+
+- a média das melhores rotas caiu de 57,67 para 57,43;
+- houve melhora em 24 das 30.
+
+O ganho é pequeno, mas se confirma **fora do treino**.
+
+## Quando a grade fica cara
+
+Cinco valores para seis parâmetros: $5^6 = 15.625$ combinações.
+
+. . .
+
+Ferramentas de **configuração automática**, como o irace:
+
+- testam muitas combinações em poucas instâncias;
+- descartam cedo as ruins;
+- gastam o tempo com as que restam.
+
+::: {.nota}
+irace: López-Ibáñez et al. (2016).
+:::
+
+# Como comparar dois algoritmos {background-color="#1f3b2d"}
+
+## Cinco execuções de cada um
+
+Elitista ou MAX-MIN, em 50 cidades com 10.000 rotas? Os dois com $\alpha = 1$, $\beta = 2$ e
+$\rho = 0{,}1$:
+
+| Execução | 1 | 2 | 3 | 4 | 5 | Média |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| Elitista | 56,98 | 57,15 | 56,53 | 57,22 | 56,98 | 56,97 |
+| MAX-MIN | 58,29 | 57,06 | 58,29 | 56,76 | 57,43 | 57,56 |
+
+A média da versão elitista é **0,59 menor**. Está decidido? [(Médias calculadas antes do arredondamento.)]{.nota}
+
+. . .
+
+Antes de comparar, **descreva**: média, desvio-padrão, mediana, menor e maior valor.
+
+- A **mediana** é menos sensível a uma execução desastrosa.
+- O **menor** valor, sozinho, engana: quem executa mais parece melhor.
+
+## Descrever a distribuição
+
+::: {.alto}
+```{.c .executavel inclui="ex-base" entrada="20 60 0.1"}
+//... incluir aqui a base
+#define MAXEXEC 100
+
+int main(void) {
+    int r, t, i, execucoes, iteracoes;
+    double v[MAXEXEC], soma = 0, media, dp = 0, aux;
+
+    scanf("%d %d %lf", &execucoes, &iteracoes, &rho);
+    if (execucoes < 2 || execucoes > MAXEXEC)
+        return 1;
+    sorteiacidades();
+    for (r = 0; r < execucoes; r++) {
+        semente = (r + 1) * 7919;     /* uma semente por execucao */
+        melhor = 1e30;
+        calculalimites(vizinhomaisproximo());
+        iniciaferomonio(taumax);
+        for (t = 1; t <= iteracoes; t++) {
+            constroisolucoes();
+            atualizammas(melhordaiteracao());
+        }
+        aux = melhor;                 /* insere em ordem crescente */
+        for (i = r; i > 0 && v[i - 1] > aux; i--)
+            v[i] = v[i - 1];
+        v[i] = aux;
+        soma += aux;
+    }
+    media = soma / execucoes;
+    for (r = 0; r < execucoes; r++)
+        dp += (v[r] - media) * (v[r] - media);
+    dp = sqrt(dp / (execucoes - 1));
+    printf("menor %.2f  mediana %.2f  maior %.2f\n", v[0],
+           (v[(execucoes - 1) / 2] + v[execucoes / 2]) / 2,
+           v[execucoes - 1]);
+    printf("media %.2f  desvio-padrao %.2f\n", media, dp);
+    return 0;
+}
+```
+:::
+
+::: {.nota}
+Entrada: execuções, iterações e $\rho$. São as 20 execuções da abertura. Guarde sempre as sementes.
+:::
+
+## A diferença pode ser acaso?
+
+Suponha que os dois algoritmos fossem **iguais**: os rótulos "elitista" e "MAX-MIN" não
+significariam nada, e poderíamos **embaralhá-los**.
+
+. . .
+
+O **teste de permutação**:
+
+- embaralha os rótulos milhares de vezes;
+- conta em que fração delas a diferença entre as médias é, em valor absoluto, pelo menos tão
+  grande quanto a observada. Essa fração é o **valor-p**.
+
+. . .
+
+Um valor-p pequeno diz que a diferença seria **rara** se os algoritmos fossem iguais. O limite
+usual é 0,05, fixado **antes** do experimento.
+
+## O teste de permutação
+
+::: {.alto}
+```{.c .executavel entrada="5 5\n56.98 57.15 56.53 57.22 56.98\n58.29 57.06 58.29 56.76 57.43"}
+#include <stdio.h>
+#include <math.h>
+
+#define MAX 200
+#define SORTEIOS 20000
+
+unsigned int semente = 42;
+
+double sorteio(void) {
+    semente = (semente * 1103515245u + 12345u) & 0x7fffffffu;
+    return semente / 2147483648.0;
+}
+
+/* media dos n primeiros menos a media dos m seguintes */
+double diferenca(double v[], int n, int m) {
+    int i;
+    double a = 0, b = 0;
+    for (i = 0; i < n; i++)
+        a += v[i];
+    for (i = n; i < n + m; i++)
+        b += v[i];
+    return a / n - b / m;
+}
+
+int main(void) {
+    double v[MAX], observada, aux;
+    int n, m, i, j, s, extremos = 0;
+
+    scanf("%d %d", &n, &m);
+    if (n < 1 || m < 1 || n + m > MAX)
+        return 1;
+    for (i = 0; i < n + m; i++)
+        scanf("%lf", &v[i]);
+    observada = diferenca(v, n, m);
+    for (s = 0; s < SORTEIOS; s++) {
+        for (i = n + m - 1; i > 0; i--) {        /* embaralha */
+            j = (int) (sorteio() * (i + 1));
+            aux = v[i];
+            v[i] = v[j];
+            v[j] = aux;
+        }
+        if (fabs(diferenca(v, n, m)) >= fabs(observada) - 1e-9)
+            extremos++;
+    }
+    printf("diferenca das medias: %.3f\n", observada);
+    printf("valor-p: %.4f\n", (extremos + 1.0) / (SORTEIOS + 1));
+    return 0;
+}
+```
+:::
+
+::: {.nota}
+Somar 1 ao numerador e ao denominador conta também a arrumação original: o valor-p nunca é zero.
+:::
+
+## O que o teste disse
+
+Valor-p de **0,14**: com algoritmos iguais, uma diferença desse tamanho apareceria em cerca de 14%
+das vezes.
+
+. . .
+
+- Não é raro o bastante: **com cinco execuções, não podemos dizer que há diferença**.
+
+. . .
+
+- Isso **não prova** que os algoritmos são iguais: um experimento pequeno pode deixar de ver uma
+  diferença que existe.
+
+. . .
+
+A saída é **aumentar** o experimento.
+
+## Quantas execuções?
+
+![Triângulos: as cinco primeiras execuções. Traço: a média. À direita, a diferença média em 30 instâncias.](images/ex-comparacao.png){width="65%" fig-alt="À esquerda, duas nuvens de pontos quase iguais, com médias perto de 57,1. À direita, 30 barras ordenadas: 15 favorecem o elitista e 15 favorecem o MAX-MIN."}
+
+Com **200** execuções, as médias são 57,08 e 57,13: a diferença encolheu de 0,59 para **0,05**, e o
+valor-p é 0,40.
+
+## Azares assim são comuns
+
+Sorteando **cinco** das 200 execuções de cada algoritmo:
+
+- a diferença entre as médias passa de 0,5 em **19%** das vezes;
+- a ordem se inverte em **43%**, quase um cara ou coroa. Com 25 execuções, ainda em 37%.
+
+. . .
+
+O erro da média cai com a **raiz** do número de execuções: para reduzi-lo à metade, é preciso
+**quadruplicar** o trabalho.
+
+. . .
+
+Se a diferença exigir mil execuções para aparecer, pergunte se ela **importa** na prática.
+
+## Mais instâncias, não só mais execuções
+
+Para falar de "50 cidades sorteadas", é preciso **variar as cidades**. Cada instância dá **um**
+número: a diferença entre os dois algoritmos nela.
+
+- Em 30 instâncias, a versão elitista ganha em **15**, e o MAX-MIN, em **15**.
+- Diferença média de 0,04, com valor-p 0,61.
+
+. . .
+
+O teste aqui é o **pareado**: troca-se ao acaso o **sinal** de cada diferença, porque cada
+instância é comparada consigo mesma.
+
+::: {.nota}
+O teste de Wilcoxon segue a mesma ideia com os postos das diferenças: Derrac et al. (2011).
+:::
+
+## Ajustar importou mais que trocar
+
+Nas mesmas 30 instâncias:
+
+| Mudança | Diferença média | Valor-p |
+|---|:-:|:-:|
+| do MAX-MIN para a versão elitista | 0,04 | 0,61 |
+| de $\beta = 2$ para $\beta = 5$ no MAX-MIN | 0,24 | menor que 0,001 |
+
+. . .
+
+**Ajustar os parâmetros importou mais que trocar de algoritmo.**
+
+. . .
+
+Uma comparação em que só o algoritmo novo foi ajustado **não diz nada**.
+
+## Quando o que interessa é acertar
+
+Das 200 execuções do MAX-MIN, **20** encontraram a melhor rota conhecida: taxa de sucesso
+$p = 0{,}1$.
+
+Em $r$ execuções independentes, a probabilidade de pelo menos um sucesso é
+
+$$
+1 - (1 - p)^r
+$$
+
+. . .
+
+- Para que ela chegue a 95%, são precisas **29** execuções.
+- O cálculo ajuda a decidir entre uma execução longa e várias curtas.
+
+## Um roteiro
+
+Antes de escrever que um algoritmo é melhor:
+
+1. Os dois tiveram o mesmo **orçamento**?
+2. Os dois foram **ajustados** com o mesmo cuidado?
+3. As instâncias de **teste** ficaram fora do ajuste?
+4. Há várias **instâncias** e várias **sementes**, e elas foram registradas?
+5. A tabela traz uma medida de **variação**, além da média?
+6. O **teste** foi escolhido antes de ver os resultados?
+7. A diferença, além de significativa, é grande o bastante para **importar**?
+
+## Dois limites
+
+**Muitas comparações.** Quem testa vinte variações de um algoritmo que não faz efeito espera
+encontrar, por acaso, uma com valor-p abaixo de 0,05. Se muitas comparações foram feitas, **diga
+quantas**.
+
+. . .
+
+***No free lunch.*** Na média de **todos** os problemas possíveis, nenhum algoritmo de busca é
+melhor que outro.
+
+. . .
+
+Uma afirmação útil diz sempre em que **tipo** de problema, com que **tamanho** e com que
+**orçamento**.
+
+::: {.nota}
+Wolpert e Macready (1997).
+:::
+
+## Exercícios
+
+1. Calcule a distância entre as rotas 1, 2, 3, 4, 5, 6 e 1, 3, 2, 4, 5, 6. Qual é a menor distância
+   possível entre dois ciclos **diferentes** com seis cidades?
+2. Uma cidade tem arestas com feromônio 0,90; 0,85; 0,10; 0,04 e 0,02. Quantas são contadas no fator
+   de ramificação com $\lambda = 0{,}05$? E com $\lambda = 0{,}1$?
+3. No simulador, encontre $\alpha$ e $\rho$ que levem a distância a zero em menos de 30 iterações. A
+   melhor rota é boa?
+4. Calcule **todas** as permutações para as amostras (3, 4, 5) e (6, 7, 8). Qual é o valor-p?
+5. Dois algoritmos têm taxas de sucesso 0,1 e 0,3, mas uma execução do segundo leva quatro vezes mais
+   tempo. Qual chega antes a 95% de probabilidade de sucesso?
+
+::: {.nota}
+A lista completa está no capítulo; as respostas, no Apêndice B.
+:::
+
+## Experimente aqui
+
+::: {.alto}
+```{.c .executavel inclui="ex-base" entrada="50"}
+//... incluir aqui a base
+int main(void) {
+    double betas[3] = {1, 2, 5}, rhos[3] = {0.02, 0.1, 0.5};
+    int iteracoes, a, b, r, t;
+    double soma;
+
+    scanf("%d", &iteracoes);     /* experimente 10 e 200 */
+    sorteiacidades();
+    printf("MAX-MIN    rho=0,02  rho=0,1  rho=0,5\n");
+    for (a = 0; a < 3; a++) {
+        beta = betas[a];
+        printf("beta = %.0f ", beta);
+        for (b = 0; b < 3; b++) {
+            rho = rhos[b];
+            soma = 0;
+            for (r = 1; r <= 5; r++) {       /* cinco execucoes */
+                semente = r * 7919;
+                melhor = 1e30;
+                calculalimites(vizinhomaisproximo());
+                iniciaferomonio(taumax);
+                for (t = 1; t <= iteracoes; t++) {
+                    constroisolucoes();
+                    atualizammas(melhordaiteracao());
+                }
+                soma += melhor;
+            }
+            printf(" %8.2f", soma / 5);
+        }
+        printf("\n");
+    }
+    return 0;
+}
+```
+:::

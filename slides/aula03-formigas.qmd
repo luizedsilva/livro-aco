@@ -1,0 +1,642 @@
+---
+title: "Das formigas ao algoritmo"
+subtitle: "Inteligência de Bando · Aula 3"
+---
+
+## Objetivos da aula
+
+- Explicar a **estigmergia**, a comunicação por marcas no ambiente
+- Simular em C o experimento da **ponte dupla**
+- Mostrar como a **realimentação positiva** leva a colônia a uma escolha, certa ou errada
+- Explicar o papel da **evaporação** e o que muda da formiga real para a artificial
+
+::: {.nota}
+Material completo: [Capítulo 3 do livro](https://luizedsilva.github.io/livro-aco/chapters/3-das-formigas-ao-algoritmo.html)
+:::
+
+## Um pouco de açúcar no quintal
+
+- Primeiro aparece uma formiga, por acaso. Uma hora depois, há uma **fila** entre o açúcar e o
+  formigueiro, e ela costuma seguir um caminho curto.
+
+. . .
+
+- Ninguém mediu o quintal. Nenhuma formiga viu os caminhos de cima, nem comparou dois deles.
+- Cada uma só percebe o que está bem à sua frente.
+
+. . .
+
+Como um grupo encontra o que **nenhum dos seus membros** conhece?
+
+::: {.nota}
+A resposta dada por um experimento de 1989 é o ponto de partida da otimização por colônia de formigas.
+:::
+
+# Comunicação pelo ambiente {background-color="#1f3b2d"}
+
+## Escrever no chão
+
+Muitas espécies de formigas deixam no chão, ao andar, uma substância química que as outras percebem: o
+**feromônio**.
+
+- Quem encontra feromônio tende a segui-lo e, ao passar, deixa mais.
+- As formigas não trocam mensagens entre si: elas **escrevem** no chão, e as próximas **leem**.
+
+## Estigmergia
+
+Comunicação **indireta** entre agentes por meio de modificações no ambiente: um agente deixa uma marca, e
+a marca influencia a ação de quem a encontra depois.
+
+. . .
+
+Três propriedades interessam a quem vai programar:
+
+- a informação é **local**: só a percebe quem passa por ali;
+- a informação **fica**: a formiga que marcou pode já estar longe;
+- **não há chefe**: a decisão do grupo é o resultado de muitas decisões pequenas.
+
+::: {.nota}
+Nome dado por Grassé (1959), ao estudar cupins que reconstroem o ninho. Do grego *stigma*, marca, e
+*ergon*, trabalho.
+:::
+
+# O experimento da ponte dupla {background-color="#1f3b2d"}
+
+## Um ninho, uma ponte, dois ramos
+
+- Um ninho de formigas argentinas, ligado a uma fonte de alimento por uma ponte com dois ramos: um
+  **curto** e um **longo**.
+- A espécie marca o caminho tanto na **ida** quanto na **volta**.
+- Nas duas pontas da ponte, a formiga precisa **escolher** um ramo.
+
+. . .
+
+Nos primeiros minutos, as formigas se dividem por igual. Então, de repente, um dos ramos passa a ser
+**preferido**.
+
+::: {.nota}
+Goss, Aron, Deneubourg e Pasteels (1989), da Universidade Livre de Bruxelas. A espécie hoje se chama
+*Linepithema humile*.
+:::
+
+## O que os autores observaram
+
+| Situação | Experimentos | Preferência pelo ramo curto |
+|---|:-:|:-:|
+| ramos iguais | 26 | 12 (o da esquerda) |
+| longo = 1,4 vez o curto | 18 | 15 |
+| longo = 2 vezes o curto | 14 | 14 |
+| longo = 2 vezes o curto, com o curto aberto 30 minutos depois | 18 | 2 |
+
+. . .
+
+- Com ramos iguais, a colônia escolhe um, mas qual deles depende do **acaso**.
+- O ramo curto é **favorecido**, e tanto mais quanto maior a diferença.
+- A última linha é a mais intrigante, e voltaremos a ela.
+
+## Por que o ramo curto vence
+
+![Pontos cheios vão do ninho ao alimento; vazios, do alimento ao ninho. Em azul, o ramo curto; em ocre, o longo.](images/fo-ponte.png){width="80%" fig-alt="Dois desenhos da ponte dupla. Aos 20 segundos, as formigas do ramo curto já atravessaram, e as do ramo longo estão no meio do caminho. Aos 40 segundos, há formigas dos dois sentidos ao longo de toda a ponte."}
+
+O ramo curto leva 20 segundos, e o longo, 40. No começo não há feromônio, e metade vai para cada lado.
+
+## Entre 20 e 40 segundos
+
+Em cada ponta:
+
+- o ramo **curto** recebe marcas de quem **entra** e de quem **chega**;
+- o **longo**, só de quem entra.
+
+A vantagem dura até os 40 segundos, e é o bastante para puxar as próximas escolhas.
+
+. . .
+
+Repare no que **não** acontece: nenhuma formiga compara os ramos, e nenhuma sabe que está no mais curto.
+
+. . .
+
+A diferença de comprimento vira diferença de **tempo**, e a de tempo, diferença de **feromônio**.
+
+## A regra de escolha
+
+Com marcas em quantidade $A$ num ramo e $B$ no outro, a próxima formiga escolhe o primeiro com
+probabilidade
+
+$$
+p_A = \frac{(20 + A)^2}{(20 + A)^2 + (20 + B)^2}
+$$
+
+. . .
+
+- O **20** mede quanto a formiga ignora marcas fracas. Com $A = 7$ e $B = 3$:
+  $27^2 / (27^2 + 23^2) = 0{,}579$, quase um cara ou coroa.
+
+. . .
+
+- O **expoente 2** exagera as diferenças. Com $A = 100$ e $B = 50$:
+  $120^2 / (120^2 + 70^2) = 0{,}746$, mais que os dois terços de uma escolha proporcional.
+
+::: {.nota}
+Fórmula obtida num estudo com dois ramos iguais: Deneubourg e outros (1990).
+:::
+
+# Realimentação positiva {background-color="#1f3b2d"}
+
+## A escolha em C
+
+:::: {.columns}
+::: {.column width="58%"}
+```c
+unsigned int semente = 42;
+
+double sorteio(void) {  /* numero em [0, 1) */
+    semente = (semente * 1103515245u + 12345u)
+              & 0x7fffffffu;
+    return semente / 2147483648.0;
+}
+
+/* probabilidade de escolher o ramo que tem
+   feromonio a, quando o outro tem b */
+double chance(double a, double b) {
+    double pa = (20 + a) * (20 + a);
+    double pb = (20 + b) * (20 + b);
+    return pa / (pa + pb);
+}
+```
+:::
+::: {.column width="42%"}
+O caso mais simples:
+
+- dois ramos **iguais**;
+- uma formiga de cada vez diante da escolha.
+
+`sorteio() < chance(a, b)` é verdadeiro com a probabilidade da regra.
+:::
+::::
+
+::: {.oculto}
+```{.c #fo-sorteio}
+#include <stdio.h>
+
+unsigned int semente = 42;
+
+double sorteio(void) {           /* numero em [0, 1) */
+    semente = (semente * 1103515245u + 12345u) & 0x7fffffffu;
+    return semente / 2147483648.0;
+}
+
+/* probabilidade de escolher o ramo que tem feromonio a,
+   quando o outro tem b */
+double chance(double a, double b) {
+    double pa = (20 + a) * (20 + a);
+    double pb = (20 + b) * (20 + b);
+    return pa / (pa + pb);
+}
+```
+:::
+
+## Oito colônias, dois ramos iguais
+
+::: {.alto}
+```{.c .executavel inclui="fo-sorteio"}
+//... incluir aqui sorteio e chance
+int main(void) {
+    int colonia, k, a, b, cima;
+
+    for (colonia = 1; colonia <= 8; colonia++) {
+        a = b = cima = 0;
+        for (k = 1; k <= 1000; k++) {
+            if (sorteio() < chance(a, b)) {
+                a++;
+                if (k > 500)
+                    cima++;
+            } else
+                b++;
+            if (k == 10)
+                printf("colonia %d: %2d das 10 primeiras,",
+                       colonia, a);
+        }
+        printf(" %5.1f%% das 500 ultimas\n", cima / 5.0);
+    }
+    return 0;
+}
+```
+:::
+
+## O começo influencia, mas não decide
+
+![A chance de a próxima formiga escolher o ramo de cima, nas oito colônias do programa.](images/fo-iguais.png){width="60%" fig-alt="Oito curvas que partem de 50%. Elas oscilam no início e depois se afastam do meio: duas sobem para mais de 90%, e seis descem para menos de 20%."}
+
+- Os ramos são idênticos, e as colônias **não** ficam no meio a meio.
+- A colônia 1 teve 1 das 10 primeiras em cima e terminou com 1,4%; a 5 teve 8 e **virou** depois.
+
+## Um amplificador
+
+**Realimentação positiva**: o efeito de uma ação aumenta a chance de a mesma ação se repetir. Mais
+formigas deixam mais feromônio, e mais feromônio atrai mais formigas.
+
+. . .
+
+- Transforma uma diferença pequena numa preferência quase total, **sem perguntar de onde a diferença
+  veio**.
+- Com ramos iguais, amplifica o **acaso**.
+
+. . .
+
+Para que a colônia escolha **bem**, alguma coisa precisa inclinar o começo para o lado certo. Na ponte,
+é o **tempo de travessia**.
+
+## A ponte com ramos diferentes
+
+:::: {.columns}
+::: {.column width="58%"}
+```c
+for (t = 0; n < total; t++)
+    for (p = 0; p < 2; p++) {
+        for (r = 0; r < 2; r++) {
+            f[p][r] *= 1 - rho;
+            f[p][r] += chega[p][r][t % MAXT];
+            chega[p][r][t % MAXT] = 0;
+        }
+        if (t % 2 == 0) {
+            r = LONGO;
+            if (n >= sozinho && sorteio()
+                < chance(f[p][CURTO], f[p][LONGO]))
+                r = CURTO;
+            f[p][r]++;
+            chega[1 - p][r][(t + dura[r]) % MAXT]++;
+            n++;
+            ...
+        }
+    }
+```
+:::
+::: {.column width="42%"}
+- Medidas do artigo: 20 segundos no ramo curto; uma formiga a cada 2 segundos em cada ponta.
+- `f`: o feromônio dos dois ramos em cada **ponta**.
+- `chega`: uma **agenda circular**. Quem entra em `t` é anotado em `t + dura[r]` na ponta oposta e,
+  nessa hora, deixa a sua marca.
+- Por enquanto, `rho` e `sozinho` valem zero.
+:::
+::::
+
+::: {.oculto}
+```{.c #fo-ponte}
+#define CURTO 0
+#define LONGO 1
+#define MAXT 128                 /* maior travessia, em segundos */
+
+/* Simula a ponte ate que 'total' formigas tenham escolhido.
+   As 'sozinho' primeiras so encontram o ramo longo.
+   Devolve a % das 500 ultimas que foi pelo ramo curto. */
+double simula(int longo, double rho, int sozinho, int total) {
+    double f[2][2] = {{0}};      /* f[ponta][ramo]: feromonio */
+    int chega[2][2][MAXT] = {{{0}}};
+    int dura[2], t, p, r, n = 0, conta = 0;
+
+    dura[CURTO] = 20;
+    dura[LONGO] = longo;
+    for (t = 0; n < total; t++)
+        for (p = 0; p < 2; p++) {          /* 0 ninho, 1 alimento */
+            for (r = 0; r < 2; r++) {
+                f[p][r] *= 1 - rho;
+                f[p][r] += chega[p][r][t % MAXT];
+                chega[p][r][t % MAXT] = 0;
+            }
+            if (t % 2 == 0) {     /* uma formiga a cada 2 segundos */
+                r = LONGO;
+                if (n >= sozinho
+                    && sorteio() < chance(f[p][CURTO], f[p][LONGO]))
+                    r = CURTO;
+                f[p][r]++;
+                chega[1 - p][r][(t + dura[r]) % MAXT]++;
+                n++;
+                if (n > total - 500 && r == CURTO)
+                    conta++;
+            }
+        }
+    return conta / 5.0;
+}
+
+/* repete mil vezes e conta em cinco faixas de 20% */
+void resume(int longo, double rho, int sozinho, int total) {
+    int faixa[5] = {0}, k, i;
+    for (k = 0; k < 1000; k++) {
+        i = (int) (simula(longo, rho, sozinho, total) / 20);
+        faixa[i > 4 ? 4 : i]++;
+    }
+    for (i = 0; i < 5; i++)
+        printf("%6d", faixa[i]);
+    printf("\n");
+}
+```
+:::
+
+## Mil simulações de cada caso
+
+```{.c .executavel inclui="fo-sorteio fo-ponte"}
+//... incluir aqui sorteio, chance, simula e resume
+int main(void) {
+    printf("%% no curto  0-20 20-40 40-60 60-80 80-100\n");
+    printf("r = 1,0   ");
+    resume(20, 0, 0, 1000);
+    printf("r = 1,4   ");
+    resume(28, 0, 0, 1000);
+    printf("r = 2,0   ");
+    resume(40, 0, 0, 1000);
+    return 0;
+}
+```
+
+::: {.nota}
+Em quantas simulações o ramo curto recebeu de 0 a 20% das últimas 500 formigas, de 20 a 40%, e assim por
+diante. $r$ é a razão entre os comprimentos.
+:::
+
+## Na maioria das vezes, o curto
+
+![Em mil simulações de cada caso, a parte das 500 últimas formigas que foi pelo ramo curto.](images/fo-razao.png){width="80%" fig-alt="Quatro histogramas. Com ramos iguais, duas colunas altas nos extremos. Com o ramo longo 1,4 e 2 vezes maior, a coluna de 80 a 100% cresce. Com o ramo curto aberto depois, só há a coluna de 0 a 20%."}
+
+Com o longo duas vezes maior, o curto recebe mais de 80% das formigas em **62%** das simulações.
+
+## O acaso também vence
+
+Com $r = 2$, em **138** das mil simulações, o ramo **longo** ficou com mais de 80%:
+
+- o acaso dos primeiros segundos venceu a vantagem do ramo curto;
+- o amplificador fez o resto.
+
+. . .
+
+As formigas verdadeiras se saíram **melhor** que o modelo: 14 acertos em 14.
+
+- Os autores não atribuem a diferença a uma causa.
+- Um modelo simples não precisa explicar tudo para ser útil.
+
+## A ponte dupla
+
+::: {.simulador tipo="ponte" valores="8 16" controles="completo"}
+Cada ponto é uma formiga, preta na ida e vermelha na volta. Use "Outro sorteio" e conte os erros.
+:::
+
+# Evaporação {background-color="#1f3b2d"}
+
+## A trilha antiga
+
+Só o ramo longo estava aberto; depois de 30 minutos, abriu-se o curto.
+
+- Em **16 dos 18** experimentos, a colônia continuou no longo.
+- Havia um caminho com metade do comprimento ao lado, mas a trilha antiga era forte demais.
+
+. . .
+
+O feromônio evapora. Não bastaria esperar? Em cada segundo, uma fração $\rho$ desaparece:
+
+$$
+A \leftarrow (1 - \rho)\, A + \text{marcas novas}
+$$
+
+## O ramo curto aberto depois
+
+```{.c .executavel inclui="fo-sorteio fo-ponte"}
+//... incluir aqui sorteio, chance, simula e resume
+int main(void) {
+    double rho[5] = {0, 0.0005, 0.005, 0.01, 0.03};
+    int i;
+
+    printf("%% no curto  0-20 20-40 40-60 60-80 80-100\n");
+    for (i = 0; i < 5; i++) {
+        printf("rho %.4f", rho[i]);
+        resume(40, rho[i], 1000, 4000);
+    }
+    return 0;
+}
+```
+
+::: {.nota}
+As primeiras mil formigas só encontram o ramo longo. Depois, passam mais 3.000 com os dois abertos.
+:::
+
+## Presa ou indecisa
+
+Há dois comportamentos, e **nenhum** é o que queríamos:
+
+- com $\rho$ até 0,01, a colônia **nunca** muda. O feromônio velho evapora, mas as formigas que o
+  seguem deixam feromônio novo no mesmo lugar;
+
+. . .
+
+- com $\rho = 0{,}03$, ela esquece tão depressa que a escolha volta a ser quase um **cara ou coroa**.
+  Não está presa, mas também não escolhe.
+
+. . .
+
+A formiga argentina resolve o problema do caminho mínimo **quase sempre**, quando as alternativas
+aparecem juntas. Para otimizar, é preciso mudar alguma coisa.
+
+::: {.nota}
+Na colônia real, o feromônio dura, em média, cerca de 30 minutos, tanto quanto o experimento:
+$\rho \approx 1/1800$.
+:::
+
+# Da ponte ao algoritmo {background-color="#1f3b2d"}
+
+## O que o algoritmo muda
+
+Conserva a ideia central, a **memória escrita no ambiente** e lida por **sorteio**, e muda três coisas:
+
+- **o depósito depende da qualidade**: a formiga termina o caminho, mede o comprimento $L$ e deposita uma
+  quantidade proporcional a $1/L$;
+
+. . .
+
+- **a evaporação é um parâmetro**: quem programa escolhe $\rho$, sem precisar imitar a natureza;
+
+. . .
+
+- **a formiga tem memória**: lembra por onde passou, o que permite construir soluções mais complicadas
+  que um ramo de ponte.
+
+## Uma ponte artificial
+
+:::: {.columns}
+::: {.column width="58%"}
+```c
+for (t = 1; t <= 200; t++) {
+    nc = 0;
+    for (k = 0; k < M; k++)
+        if (sorteio() < tc / (tc + tl))
+            nc++;
+    /* 1 / comprimento 1 */
+    dc = nc * 1.0;
+    /* 1 / comprimento 2 */
+    dl = (M - nc) * (qualidade ? 0.5 : 1.0);
+    tc = (1 - rho) * tc + dc;
+    tl = (1 - rho) * tl + dl;
+    ...
+}
+```
+:::
+::: {.column width="42%"}
+- Ramos de comprimentos **1 e 2**.
+- Em cada iteração, 10 formigas escolhem **ao mesmo tempo**, com probabilidade proporcional ao
+  feromônio.
+- Depois, todo o feromônio **evapora**, e cada formiga **deposita** $1/L$ no ramo que usou.
+:::
+::::
+
+::: {.oculto}
+```{.c #fo-artificial}
+#define M 10                     /* formigas por iteracao */
+
+/* 200 iteracoes; o ramo longo comeca com feromonio tl.
+   Se 'qualidade' e 0, todas as formigas depositam 1.
+   Devolve a fracao final do feromonio no ramo curto. */
+double artificial(double rho, int qualidade, double tl, int mostra) {
+    double tc = 1, dc, dl;
+    int t, k, nc;
+
+    for (t = 1; t <= 200; t++) {
+        nc = 0;
+        for (k = 0; k < M; k++)
+            if (sorteio() < tc / (tc + tl))
+                nc++;
+        dc = nc * 1.0;                       /* 1 / comprimento 1 */
+        dl = (M - nc) * (qualidade ? 0.5 : 1.0);     /* 1 / 2 */
+        tc = (1 - rho) * tc + dc;
+        tl = (1 - rho) * tl + dl;
+        if (mostra && t <= 8)
+            printf("%d  %2d no curto  %6.2f %6.2f  %.2f\n",
+                   t, nc, tc, tl, tc / (tc + tl));
+    }
+    return tc / (tc + tl);
+}
+```
+:::
+
+## Depósito $1/L$ ou depósito igual
+
+::: {.alto}
+```{.c .executavel inclui="fo-sorteio fo-artificial"}
+//... incluir aqui sorteio e artificial
+int main(void) {
+    int q, k, certas;
+
+    artificial(0.1, 1, 1, 1);
+    for (q = 1; q >= 0; q--) {
+        certas = 0;
+        for (k = 0; k < 1000; k++)
+            if (artificial(0.1, q, 1, 0) > 0.5)
+                certas++;
+        printf("%s: ramo curto vence em %d de 1000\n",
+               q ? "deposito 1/L" : "deposito igual", certas);
+    }
+    return 0;
+}
+```
+:::
+
+## A primeira iteração
+
+Quatro formigas foram pelo curto, e seis, pelo longo, partindo de $\tau = 1$ nos dois:
+
+$$
+\tau_{\text{curto}} = 0{,}9 \times 1 + 4 \times 1 = 4{,}9
+\qquad
+\tau_{\text{longo}} = 0{,}9 \times 1 + 6 \times 0{,}5 = 3{,}9
+$$
+
+O curto teve **menos** formigas e ficou com **mais** feromônio.
+
+. . .
+
+Em mil execuções:
+
+- com depósito $1/L$, a colônia acertou **todas**;
+- com depósito igual, o curto venceu em **515**: as formigas terminam juntas, e nada mais inclina a
+  balança.
+
+. . .
+
+**É a qualidade no depósito que substitui o relógio.**
+
+## Quanto esquecer
+
+```{.c .executavel inclui="fo-sorteio fo-artificial"}
+//... incluir aqui sorteio e artificial
+int main(void) {
+    double rho[6] = {0, 0.01, 0.05, 0.1, 0.5, 0.9};
+    int i, k, certas;
+
+    for (i = 0; i < 6; i++) {
+        certas = 0;
+        for (k = 0; k < 1000; k++)
+            if (artificial(rho[i], 1, 50, 0) > 0.9)
+                certas++;
+        printf("rho %.2f: a colonia mudou para o curto em %4d\n",
+               rho[i], certas);
+    }
+    return 0;
+}
+```
+
+::: {.nota}
+O longo começa com $\tau = 50$, e o curto, com 1. Conta as execuções em que, depois de 200 iterações, o
+curto tem mais de 90% do feromônio.
+:::
+
+## Entre a prisão e o esquecimento
+
+- **Sem evaporação**, a colônia não muda em 200 iterações.
+- Com $\rho$ de **0,05 ou 0,10**, muda em **804** e **774** das mil execuções.
+- Com $\rho$ de **0,50 ou mais**, piora de novo: o pouco feromônio do ramo curto some antes que alguma
+  formiga o experimente.
+
+. . .
+
+Esquecer pouco prende a colônia ao passado; esquecer demais apaga as alternativas.
+
+. . .
+
+O equilíbrio entre **aproveitar** o que se sabe e **explorar** o que não se sabe aparece em todo o resto
+do livro:
+
+- a Aula 4 troca a ponte por um grafo, e os dois ramos, por milhões de rotas;
+- a Aula 5 mostra outras maneiras de manter abertas as alternativas.
+
+## Exercícios
+
+1. Dê dois exemplos de estigmergia entre pessoas, um com marcas no chão e outro na internet. Qual é a
+   marca, quem a lê, e ela desaparece com o tempo?
+2. Calcule a probabilidade de escolher o primeiro ramo para $A = 10$ e $B = 0$, para $A = 100$ e
+   $B = 90$ e para $A = 200$ e $B = 0$.
+3. Faça à mão a segunda linha da saída da ponte artificial, a partir da primeira.
+4. No programa das oito colônias, troque o expoente 2 por 1 e depois por 4. O que acontece?
+5. Troque o número 20 da função `chance` por 1 e por 100. Em que caso o começo pesa mais?
+6. Na ponte artificial, impeça que o feromônio de um ramo fique abaixo de 1 e refaça a tabela dos
+   valores de $\rho$.
+
+::: {.nota}
+A lista completa está no capítulo; as respostas, no Apêndice B.
+:::
+
+## Experimente aqui
+
+::: {.alto}
+```{.c .executavel inclui="fo-sorteio fo-ponte" entrada="60 0 0"}
+//... incluir aqui sorteio, chance, simula e resume
+int main(void) {
+    int longo, sozinho;
+    double rho;
+
+    /* travessia do ramo longo (20 a 120 segundos; o curto
+       leva 20), evaporacao e quantas formigas passam antes
+       de o ramo curto abrir */
+    scanf("%d %lf %d", &longo, &rho, &sozinho);
+    printf("%% no curto\n");
+    printf("  0-20 20-40 40-60 60-80 80-100\n");
+    resume(longo, rho, sozinho, sozinho + 1000);
+    return 0;
+}
+```
+:::

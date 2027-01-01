@@ -7,6 +7,8 @@ Os programas em C rodam na própria página; o apêndice C traz as versões em P
 
 **Versão online:** <https://luizedsilva.github.io/livro-aco/>
 
+**Slides das aulas:** <https://luizedsilva.github.io/livro-aco/slides/>
+
 ## Comandos
 
 ```bash
@@ -14,6 +16,7 @@ quarto preview          # pré-visualização com recarga automática
 quarto render --to html # gera o site em _book/
 quarto render --to pdf  # gera o PDF (17 × 24 cm)
 quarto render --to epub # gera o e-book
+quarto render slides    # gera os slides das aulas em slides/_site/
 cd capa-livro-aco && python3 gerar.py   # gera a capa (precisa do google-chrome e do ImageMagick)
 ```
 
@@ -69,9 +72,45 @@ Trechos a escrever e a conferir estão marcados nos capítulos:
 grep -nE "A escrever|Revisar" index.qmd chapters/*.qmd
 ```
 
+## Slides das aulas
+
+A pasta `slides/` tem os slides das 14 aulas, uma por capítulo (`aula01-otimizacao.qmd` …
+`aula14-modelagem.qmd`), no mesmo formato do `livro-ed`. É um projeto Quarto separado, em
+[reveal.js](https://quarto.org/docs/presentations/revealjs/) (HTML), com os mesmos programas em C
+executáveis, os mesmos simuladores e as mesmas figuras do livro.
+
+| Arquivo | Conteúdo |
+|---|---|
+| `slides/_quarto.yml` | Configuração: tamanho do slide (1280×720), tema, rodapé e os filtros `../c-executavel.lua` e `../simuladores.lua`. |
+| `slides/index.qmd` | Página inicial, com a lista das aulas e os links para os capítulos. |
+| `slides/slides.scss` | Tema: cores da capa, títulos, editor de C (código à esquerda, entrada e terminal à direita) e simuladores. |
+| `slides/xcc-reveal.html` | Redesenha os editores ao trocar de slide e corrige a posição do cursor quando o slide é ampliado ou reduzido. |
+| `slides/copia-recursos.py` | Depois da renderização, copia `xcc/` e `simuladores/` para `slides/_site` (o Quarto não segue os links dessas pastas). |
+| `slides/images`, `slides/xcc`, `slides/simuladores` | Links para as pastas do livro. |
+
+Para gerar, rode os comandos **na pasta do livro**, não dentro de `slides/`:
+
+```bash
+quarto render slides                        # todas as aulas em slides/_site/
+quarto render slides/aula04-ant-system.qmd  # só uma aula
+quarto preview slides                       # com atualização automática
+```
+
+Gerar os slides não mexe em `_book/`. Para abrir sem o preview, use `xdg-open slides/_site/index.html`.
+Na apresentação, `F` põe em tela cheia, `S` abre as notas do apresentador e `M` abre o menu.
+
+Cada aula começa com os objetivos e termina com *Exercícios* e *Experimente aqui*. Os slides de seção
+usam `# Título {background-color="#1f3b2d"}`, a cor da capa. Um programa executável longo vai dentro de
+`::: {.alto}` (editor mais alto), e um curto, de `::: {.baixo}`. Os blocos `{.c #id}` usados pelo
+atributo `inclui` são cópias dos do capítulo e ficam dentro de `::: {.oculto}`: **ao mudar um programa
+no capítulo, mude também o da aula**.
+
+No GitHub, o workflow gera os slides depois do livro e os copia para `_book/slides`; por isso eles ficam
+em `…/livro-aco/slides/`.
+
 ## Publicação
 
-O workflow `.github/workflows/publish.yml` gera o HTML e publica no GitHub Pages a cada push na `main`. O Pages precisa estar com Source: GitHub Actions.
+O workflow `.github/workflows/publish.yml` gera o HTML e os slides e publica no GitHub Pages a cada push na `main`. O Pages precisa estar com Source: GitHub Actions.
 
 ## Licença
 

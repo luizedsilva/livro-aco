@@ -46,6 +46,11 @@ book:
   date: today
   site-url: https://luizedsilva.github.io/livro-aco/
   repo-url: https://github.com/luizedsilva/livro-aco
+  sidebar:
+    tools:
+      - icon: easel
+        href: https://luizedsilva.github.io/livro-aco/slides/
+        text: "Slides das aulas"
   cover-image: capa-livro-aco/exportacao/ebook-capa-1600x2300.jpg
   cover-image-alt: "Capa do livro Inteligência de Bando: seis cidades ligadas por trilhas de feromônio, com formigas na melhor rota, e o quadrado da lógica paraconsistente"
   chapters:

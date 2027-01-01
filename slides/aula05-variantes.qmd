@@ -1,0 +1,1023 @@
+---
+title: "Variantes da colônia de formigas"
+subtitle: "Inteligência de Bando · Aula 5"
+---
+
+## Objetivos da aula
+
+- Explicar o que cada **variante** muda no Ant System e por quê
+- Implementar as versões **elitista** e por **ranking**, o **Ant Colony System** e o
+  **MAX-MIN Ant System**
+- Calcular os **limites** do feromônio no MAX-MIN
+- Combinar a colônia com uma **busca local**
+- Comparar as variantes com o **mesmo orçamento** de rotas
+
+::: {.nota}
+Material completo: [Capítulo 5 do livro](https://luizedsilva.github.io/livro-aco/chapters/5-variantes-da-colonia-de-formigas.html)
+:::
+
+## Aprender com todos, quase por igual
+
+Na primeira iteração das seis cidades (Aula 4), as rotas foram de 22,467 a 30,425.
+
+- A melhor é ótima; a pior é **35% mais longa**.
+- A pior depositou $1/30{,}425 = 0{,}033$ em cada aresta; a melhor, $1/22{,}467 = 0{,}045$.
+- Ao todo, **62%** do feromônio foi para rotas que não eram a melhor.
+
+. . .
+
+A saída óbvia é dar mais voz às boas rotas. O risco é o de $\alpha = 4$: a colônia se
+convence cedo demais e **estagna**.
+
+. . .
+
+Como aproveitar melhor o que já se sabe **sem parar de explorar**?
+
+## Dois lugares onde mexer
+
+**Quem deposita** feromônio, e quanto; e **como a formiga escolhe** a próxima cidade.
+
+| Algoritmo | Quem deposita | O que evita a estagnação |
+|---|---|---|
+| Ant System | todas as formigas | nada em especial |
+| Elitista | todas, mais a melhor rota | nada em especial |
+| Por ranking | as melhores da iteração, mais a melhor rota | nada em especial |
+| Ant Colony System | só a melhor rota | cada passo gasta feromônio da aresta |
+| MAX-MIN | só a melhor formiga | limites para o feromônio |
+
+::: {.nota}
+"Melhor rota" é a melhor desde o início.
+:::
+
+## A base dos programas
+
+:::: {.columns}
+::: {.column width="56%"}
+```c
+void evapora(void) {
+    int i, j;
+    for (i = 0; i < N; i++)
+        for (j = 0; j < N; j++)
+            tau[i][j] = (1 - rho) * tau[i][j];
+}
+
+/* soma q ao feromonio das arestas da rota r */
+void deposita(int r[], double q) {
+    int i, a, b;
+    for (i = 0; i < N; i++) {
+        a = r[i];
+        b = r[(i + 1) % N];
+        tau[a][b] += q;
+        tau[b][a] = tau[a][b];
+    }
+}
+```
+:::
+::: {.column width="44%"}
+- A atualização se divide em duas: agora **quem** deposita, e **quanto**, depende do algoritmo.
+- `melhordaiteracao` devolve a melhor formiga e guarda a melhor rota em `melhorrota` e
+  `melhor`.
+- São **20 cidades** sorteadas, as mesmas dos simuladores, com ótimo de 34,38.
+- O resto vem da Aula 4.
+:::
+::::
+
+::: {.oculto}
+```{.c #va-base}
+#include <stdio.h>
+#include <math.h>
+
+#define N 20                     /* numero de cidades */
+#define M 20                     /* numero de formigas */
+
+double x[N], y[N], d[N][N], tau[N][N], total[N][N];
+double alfa = 1, beta = 2, rho = 0.1;
+int rota[M][N];                  /* a rota de cada formiga */
+double comp[M];                  /* o comprimento de cada rota */
+int melhorrota[N];               /* a melhor rota ate aqui */
+double melhor = 1e30;
+unsigned int semente = 42;
+
+double sorteio(void) {           /* numero em [0, 1) */
+    semente = (semente * 1103515245u + 12345u) & 0x7fffffffu;
+    return semente / 2147483648.0;
+}
+
+void sorteiacidades(void) {      /* e calcula as distancias */
+    int i, j;
+    double dx, dy;
+    for (i = 0; i < N; i++) {
+        x[i] = (int) (sorteio() * 100 + 0.5) / 10.0;
+        y[i] = (int) (sorteio() * 100 + 0.5) / 10.0;
+    }
+    for (i = 0; i < N; i++)
+        for (j = 0; j < N; j++) {
+            dx = x[i] - x[j];
+            dy = y[i] - y[j];
+            d[i][j] = sqrt(dx * dx + dy * dy);
+        }
+}
+
+double comprimento(int r[]) {
+    int i;
+    double c = 0;
+    for (i = 0; i < N; i++)
+        c += d[r[i]][r[(i + 1) % N]];
+    return c;
+}
+
+double vizinhomaisproximo(void) {
+    int visitada[N] = {1}, r[N] = {0}, passo, i, j, prox;
+    for (passo = 1; passo < N; passo++) {
+        i = r[passo - 1];
+        prox = -1;
+        for (j = 0; j < N; j++)
+            if (!visitada[j] && (prox < 0 || d[i][j] < d[i][prox]))
+                prox = j;
+        r[passo] = prox;
+        visitada[prox] = 1;
+    }
+    return comprimento(r);
+}
+
+void calculatotal(void) {
+    int i, j;
+    for (i = 0; i < N; i++)
+        for (j = 0; j < N; j++)
+            total[i][j] = i == j ? 0
+                : pow(tau[i][j], alfa) * pow(1 / d[i][j], beta);
+}
+
+void iniciaferomonio(double valor) {
+    int i, j;
+    for (i = 0; i < N; i++)
+        for (j = 0; j < N; j++)
+            tau[i][j] = i == j ? 0 : valor;
+    calculatotal();
+}
+
+int escolheproximo(int i, int visitada[]) {
+    int j, livres = 0, ultima = -1;
+    double soma = 0, r, acumulado = 0;
+    for (j = 0; j < N; j++)
+        if (!visitada[j]) {
+            soma += total[i][j];
+            livres++;
+            ultima = j;
+        }
+    if (livres == 1)
+        return ultima;
+    r = sorteio() * soma;
+    for (j = 0; j < N; j++)
+        if (!visitada[j]) {
+            acumulado += total[i][j];
+            if (acumulado > r)
+                return j;
+        }
+    return ultima;
+}
+
+void constroisolucoes(void) {
+    int visitada[M][N] = {{0}};
+    int k, passo, j;
+    for (k = 0; k < M; k++) {
+        rota[k][0] = (int) (sorteio() * N);
+        visitada[k][rota[k][0]] = 1;
+    }
+    for (passo = 1; passo < N; passo++)
+        for (k = 0; k < M; k++) {
+            j = escolheproximo(rota[k][passo - 1], visitada[k]);
+            rota[k][passo] = j;
+            visitada[k][j] = 1;
+        }
+    for (k = 0; k < M; k++)
+        comp[k] = comprimento(rota[k]);
+}
+```
+:::
+
+::: {.oculto}
+```{.c #va-comum}
+void evapora(void) {
+    int i, j;
+    for (i = 0; i < N; i++)
+        for (j = 0; j < N; j++)
+            tau[i][j] = (1 - rho) * tau[i][j];
+}
+
+/* soma q ao feromonio das arestas da rota r */
+void deposita(int r[], double q) {
+    int i, a, b;
+    for (i = 0; i < N; i++) {
+        a = r[i];
+        b = r[(i + 1) % N];
+        tau[a][b] += q;
+        tau[b][a] = tau[a][b];
+    }
+}
+
+/* acha a melhor formiga da iteracao e guarda a melhor rota */
+int melhordaiteracao(void) {
+    int i, k, ib = 0;
+    for (k = 1; k < M; k++)
+        if (comp[k] < comp[ib])
+            ib = k;
+    if (comp[ib] < melhor) {
+        melhor = comp[ib];
+        for (i = 0; i < N; i++)
+            melhorrota[i] = rota[ib][i];
+    }
+    return ib;
+}
+
+void mostra(int t) {
+    int k;
+    double soma = 0;
+    for (k = 0; k < M; k++)
+        soma += comp[k];
+    printf("%3d  media %.2f  melhor %.2f\n", t, soma / M, melhor);
+}
+```
+:::
+
+# Estratégia elitista e por ranking {background-color="#1f3b2d"}
+
+## A estratégia elitista
+
+Todas as formigas continuam depositando, mas a **melhor rota desde o início**, $T_{mr}$, de
+comprimento $L_{mr}$, recebe um reforço de peso $e$ a cada iteração:
+
+$$
+\tau_{ij} \leftarrow (1-\rho)\,\tau_{ij} + \sum_{k=1}^{m} \Delta\tau_{ij}^k
+ + e\,\Delta\tau_{ij}^{mr}
+$$
+
+- $\Delta\tau_{ij}^{mr}$ vale $1/L_{mr}$ nas arestas de $T_{mr}$ e zero nas outras.
+
+. . .
+
+- É como se $e$ formigas extras, as **elitistas**, refizessem a melhor rota em cada iteração.
+
+::: {.nota}
+Veio junto com o próprio Ant System: Dorigo, Maniezzo e Colorni (1996).
+:::
+
+## A versão por ranking
+
+A estratégia elitista reforça a melhor rota, mas **não cala as piores**.
+
+- As formigas são ordenadas pelo comprimento da rota.
+- Só as $w - 1$ primeiras depositam, com peso **decrescente**.
+- A melhor rota desde o início entra com o peso maior, $w$.
+
+$$
+\tau_{ij} \leftarrow (1-\rho)\,\tau_{ij} + \sum_{r=1}^{w-1} (w - r)\,\Delta\tau_{ij}^{(r)}
+ + w\,\Delta\tau_{ij}^{mr}
+$$
+
+$\Delta\tau_{ij}^{(r)}$: o depósito da $r$-ésima melhor formiga da iteração.
+
+::: {.nota}
+Bullnheimer, Hartl e Strauss (1999).
+:::
+
+## O depósito nas seis rotas
+
+| Rota | Comprimento | Ant System | Elitista, $e = 6$ | Ranking, $w = 4$ |
+|---|:-:|:-:|:-:|:-:|
+| formiga 3 | 22,467 | 0,0445 | 0,0445 | $3/22{,}467 = 0{,}1335$ |
+| formiga 6 | 22,467 | 0,0445 | 0,0445 | $2/22{,}467 = 0{,}0890$ |
+| formiga 1 | 25,149 | 0,0398 | 0,0398 | $1/25{,}149 = 0{,}0398$ |
+| formiga 5 | 26,236 | 0,0381 | 0,0381 | |
+| formiga 4 | 28,614 | 0,0349 | 0,0349 | |
+| formiga 2 | 30,425 | 0,0329 | 0,0329 | |
+| melhor rota | 22,467 | | $6/22{,}467 = 0{,}2671$ | $4/22{,}467 = 0{,}1780$ |
+
+. . .
+
+O melhor ciclo recebe **38%** do depósito no Ant System, **71%** na versão elitista e **91%** na
+versão por ranking.
+
+## O ranking em C
+
+:::: {.columns}
+::: {.column width="58%"}
+```c
+void atualizaranking(int w) {
+    int usada[M] = {0}, r, k, m;
+    evapora();
+    for (r = 1; r < w && r <= M; r++) {
+        m = -1;  /* a r-esima melhor formiga */
+        for (k = 0; k < M; k++)
+            if (!usada[k] && (m < 0 || comp[k] < comp[m]))
+                m = k;
+        usada[m] = 1;
+        deposita(rota[m], (w - r) / comp[m]);
+    }
+    deposita(melhorrota, w / melhor);
+    calculatotal();
+}
+```
+:::
+::: {.column width="42%"}
+- A repetição externa procura, a cada volta, a melhor formiga **ainda não usada**.
+- Não é preciso ordenar o vetor inteiro.
+- `atualizaelitista(e)` usa as mesmas peças: todas depositam, e a melhor rota recebe
+  `e / melhor`.
+:::
+::::
+
+::: {.oculto}
+```{.c #va-elite}
+/* todas depositam; a melhor rota recebe um reforco de peso e */
+void atualizaelitista(double e) {
+    int k;
+    evapora();
+    for (k = 0; k < M; k++)
+        deposita(rota[k], 1 / comp[k]);
+    deposita(melhorrota, e / melhor);
+    calculatotal();
+}
+
+/* depositam as w - 1 melhores formigas e a melhor rota */
+void atualizaranking(int w) {
+    int usada[M] = {0}, r, k, m;
+    evapora();
+    for (r = 1; r < w && r <= M; r++) {
+        m = -1;                  /* a r-esima melhor formiga */
+        for (k = 0; k < M; k++)
+            if (!usada[k] && (m < 0 || comp[k] < comp[m]))
+                m = k;
+        usada[m] = 1;
+        deposita(rota[m], (w - r) / comp[m]);
+    }
+    deposita(melhorrota, w / melhor);
+    calculatotal();
+}
+```
+:::
+
+## Elitista ou ranking
+
+::: {.alto}
+```{.c .executavel inclui="va-base va-comum va-elite" entrada="2 6"}
+//... incluir aqui a base e as duas atualizacoes
+int main(void) {
+    int versao, peso, t;
+
+    scanf("%d %d", &versao, &peso);      /* 1: elitista; 2: ranking */
+    sorteiacidades();
+    semente = 42;
+    iniciaferomonio(M / vizinhomaisproximo());
+    for (t = 1; t <= 60; t++) {
+        constroisolucoes();
+        melhordaiteracao();
+        if (versao == 1)
+            atualizaelitista(peso);
+        else
+            atualizaranking(peso);
+        if (t == 1 || t % 10 == 0)
+            mostra(t);
+    }
+    return 0;
+}
+```
+:::
+
+::: {.nota}
+Entrada: a versão (1, elitista; 2, ranking) e o peso, que é $e$ ou $w$.
+:::
+
+## O que o programa mostrou
+
+- A primeira linha é **igual** à do Ant System: o feromônio ainda não influiu.
+
+. . .
+
+- Depois, a média da colônia cai **mais depressa**: com ranking, chega a cerca de 36 em 60
+  iterações, contra 42 no Ant System.
+
+. . .
+
+- O ótimo, 34,38, já aparece na linha da iteração 30.
+
+# Ant Colony System {background-color="#1f3b2d"}
+
+## Aproveitar ou explorar
+
+O **ACS** muda também a **escolha**. A formiga na cidade $i$ sorteia $q$ em $[0, 1]$:
+
+- se $q \leq q_0$, vai para a cidade não visitada de **maior peso**,
+
+$$
+j = \arg\max_{l \in N_i^k} \; \tau_{il}\,\eta_{il}^\beta;
+$$
+
+- se não, usa a **roleta** do Ant System, com $\alpha = 1$.
+
+. . .
+
+Com $q_0 = 0{,}9$, valor usado pelos autores, nove em cada dez decisões são **diretas**. Com
+$q_0 = 0$, volta-se à regra do Ant System.
+
+::: {.nota}
+Dorigo e Gambardella (1997).
+:::
+
+## Atualização global
+
+Só a melhor rota desde o início deposita, e a evaporação acontece **apenas nas arestas dela**:
+
+$$
+\tau_{ij} \leftarrow (1 - \rho)\,\tau_{ij} + \rho\,\frac{1}{L_{mr}},
+\qquad (i,j) \in T_{mr}
+$$
+
+. . .
+
+- O novo valor é uma **média ponderada** entre o feromônio que havia e $1/L_{mr}$.
+- Por isso, o feromônio dessas arestas se aproxima de $1/L_{mr}$ e **não passa** dele.
+
+## Atualização local
+
+As duas mudanças anteriores empurram todas as formigas para a **mesma rota**. A terceira faz o
+contrário: quem passa por uma aresta gasta um pouco do feromônio dela,
+
+$$
+\tau_{ij} \leftarrow (1 - \xi)\,\tau_{ij} + \xi\,\tau_0
+$$
+
+- A aresta fica **menos atraente** para as formigas seguintes da mesma iteração.
+
+. . .
+
+Valores dos autores: $\beta = 2$, $\rho = \xi = 0{,}1$, dez formigas e $\tau_0 = 1/(n\,L_{vp})$,
+com $L_{vp}$ do vizinho mais próximo.
+
+## O ACS em C
+
+:::: {.columns}
+::: {.column width="58%"}
+```c
+int escolheacs(int i, int visitada[]) {
+    ...
+    for (j = 0; j < N; j++)
+        if (!visitada[j]) {
+            soma += peso(i, j);
+            ultima = j;
+            if (m < 0 || peso(i, j) > peso(i, m))
+                m = j;
+        }
+    if (sorteio() <= q0)
+        return m;      /* aproveita o que se sabe */
+    r = sorteio() * soma;  /* explora, com a roleta */
+    ...
+}
+
+void atualizalocal(int a, int b) {
+    tau[a][b] = (1 - csi) * tau[a][b] + csi * tau0;
+    tau[b][a] = tau[a][b];
+}
+```
+:::
+::: {.column width="42%"}
+- O feromônio muda **durante** a construção: a matriz `total` ficaria desatualizada, e `peso` é
+  calculado na hora.
+- A **ordem** em que as formigas andam passa a importar: cada uma dá um passo por vez.
+- A **volta** à cidade inicial também entra na atualização local.
+:::
+::::
+
+::: {.oculto}
+```{.c #va-acs}
+double q0 = 0.9, csi = 0.1, tau0;
+
+double peso(int i, int j) {      /* alfa vale 1 no ACS */
+    return tau[i][j] * pow(1 / d[i][j], beta);
+}
+
+int escolheacs(int i, int visitada[]) {
+    int j, m = -1, ultima = -1;
+    double soma = 0, r, acumulado = 0;
+
+    for (j = 0; j < N; j++)
+        if (!visitada[j]) {
+            soma += peso(i, j);
+            ultima = j;
+            if (m < 0 || peso(i, j) > peso(i, m))
+                m = j;
+        }
+    if (sorteio() <= q0)
+        return m;                /* aproveita o que se sabe */
+    r = sorteio() * soma;        /* explora, com a roleta */
+    for (j = 0; j < N; j++)
+        if (!visitada[j]) {
+            acumulado += peso(i, j);
+            if (acumulado > r)
+                return j;
+        }
+    return ultima;
+}
+
+void atualizalocal(int a, int b) {
+    tau[a][b] = (1 - csi) * tau[a][b] + csi * tau0;
+    tau[b][a] = tau[a][b];
+}
+
+void constroiacs(int m) {        /* com m formigas */
+    int visitada[M][N] = {{0}};
+    int k, passo, a, b;
+    for (k = 0; k < m; k++) {
+        rota[k][0] = (int) (sorteio() * N);
+        visitada[k][rota[k][0]] = 1;
+    }
+    for (passo = 1; passo <= N; passo++)
+        for (k = 0; k < m; k++) {
+            a = rota[k][passo - 1];
+            if (passo < N) {
+                b = escolheacs(a, visitada[k]);
+                rota[k][passo] = b;
+                visitada[k][b] = 1;
+            } else
+                b = rota[k][0];  /* a volta */
+            atualizalocal(a, b);
+        }
+}
+
+void atualizaglobal(void) {      /* so nas arestas da melhor rota */
+    int i, a, b;
+    for (i = 0; i < N; i++) {
+        a = melhorrota[i];
+        b = melhorrota[(i + 1) % N];
+        tau[a][b] = (1 - rho) * tau[a][b] + rho / melhor;
+        tau[b][a] = tau[a][b];
+    }
+}
+```
+:::
+
+## Ant Colony System
+
+::: {.alto}
+```{.c .executavel inclui="va-base va-comum va-acs" entrada="0.9"}
+//... incluir aqui a base e as funcoes do ACS
+#define MACS 10                  /* formigas no ACS */
+
+int main(void) {
+    int t, k, ib, i;
+
+    scanf("%lf", &q0);
+    sorteiacidades();
+    semente = 42;
+    tau0 = 1 / (N * vizinhomaisproximo());
+    iniciaferomonio(tau0);
+    for (t = 1; t <= 120; t++) {
+        constroiacs(MACS);
+        ib = 0;
+        for (k = 0; k < MACS; k++) {
+            comp[k] = comprimento(rota[k]);
+            if (comp[k] < comp[ib])
+                ib = k;
+        }
+        if (comp[ib] < melhor) {
+            melhor = comp[ib];
+            for (i = 0; i < N; i++)
+                melhorrota[i] = rota[ib][i];
+            printf("%3d  melhor %.2f\n", t, melhor);
+        }
+        atualizaglobal();
+    }
+    return 0;
+}
+```
+:::
+
+::: {.nota}
+A entrada é $q_0$. O programa mostra só as iterações em que a melhor rota melhorou.
+:::
+
+## O que o programa mostrou
+
+- Com 10 formigas por iteração, o ótimo aparece na iteração 27, depois de **270 rotas**.
+
+. . .
+
+Experimente os extremos:
+
+- $q_0 = 0$: as formigas exploram muito e melhoram **devagar**;
+- $q_0 = 1$: nunca usam a roleta; só a cidade inicial e a atualização local as
+  **diferenciam**.
+
+# MAX-MIN Ant System {background-color="#1f3b2d"}
+
+## Uma formiga só, e limites
+
+**Uma única formiga** deposita: a melhor da iteração ou a melhor desde o início. Em troca, o
+feromônio fica entre dois limites:
+
+$$
+\tau_{ij} \leftarrow \Big[(1-\rho)\,\tau_{ij} + \Delta\tau_{ij}^{melhor}
+\Big]_{\tau_{min}}^{\tau_{max}}
+$$
+
+- $[x]_a^b$ é o valor $x$ trazido para o intervalo $[a, b]$.
+
+. . .
+
+- O limite **inferior** impede que uma aresta desapareça das escolhas.
+- O limite **superior** impede que uma aresta se destaque sem medida.
+- Nenhuma cidade ainda não visitada fica com probabilidade zero.
+
+::: {.nota}
+Stützle e Hoos (2000).
+:::
+
+## De onde vêm os limites
+
+Suponha o maior depósito possível, $1/L^*$, em **todas** as iterações. O feromônio sobe até que o
+que evapora iguale o que entra:
+
+$$
+\tau = (1-\rho)\,\tau + \frac{1}{L^*}
+\quad\Rightarrow\quad
+\tau_{max} = \frac{1}{\rho\,L^*}
+$$
+
+- $L^*$ não é conhecido: usa-se a melhor rota até o momento, e o limite é **recalculado**
+  quando ela melhora.
+
+. . .
+
+Para o limite inferior, adotamos $\tau_{min} = \dfrac{\tau_{max}}{2n}$.
+
+::: {.nota}
+É o valor que os autores usam com busca local; para a colônia sozinha, eles deduzem outra
+fórmula.
+:::
+
+## O início no máximo
+
+O feromônio começa em $\tau_{max}$, e não em $m/L_{vp}$. O efeito é **retardar a decisão**.
+
+. . .
+
+- Uma iteração reduz as arestas não usadas a $(1-\rho)\,\tau_{max}$.
+- É uma diferença pequena: 10% com $\rho = 0{,}1$.
+- A colônia passa as primeiras iterações explorando quase **livremente**.
+
+## O MAX-MIN em C
+
+:::: {.columns}
+::: {.column width="56%"}
+```c
+void atualizammas(int ib) {
+    int i, j;
+    evapora();
+    deposita(rota[ib], 1 / comp[ib]);
+    calculalimites(melhor);
+    for (i = 0; i < N; i++)
+        for (j = 0; j < N; j++)
+            if (i != j) {
+                if (tau[i][j] > taumax)
+                    tau[i][j] = taumax;
+                if (tau[i][j] < taumin)
+                    tau[i][j] = taumin;
+            }
+    calculatotal();
+}
+```
+:::
+::: {.column width="44%"}
+- `ib` é a melhor formiga da iteração, a **única** que deposita.
+- `calculalimites` refaz `taumax` e `taumin` com a melhor rota desde o início.
+- Depois do depósito, todo valor fora do intervalo é trazido para o **limite** mais próximo.
+:::
+::::
+
+::: {.oculto}
+```{.c #va-mmas}
+double taumax, taumin;
+
+void calculalimites(double comprimentomelhor) {
+    taumax = 1 / (rho * comprimentomelhor);
+    taumin = taumax / (2 * N);
+}
+
+void atualizammas(int ib) {
+    int i, j;
+    evapora();
+    deposita(rota[ib], 1 / comp[ib]);
+    calculalimites(melhor);
+    for (i = 0; i < N; i++)
+        for (j = 0; j < N; j++)
+            if (i != j) {
+                if (tau[i][j] > taumax)
+                    tau[i][j] = taumax;
+                if (tau[i][j] < taumin)
+                    tau[i][j] = taumin;
+            }
+    calculatotal();
+}
+```
+:::
+
+## MAX-MIN Ant System
+
+::: {.alto}
+```{.c .executavel inclui="va-base va-comum va-mmas" entrada="0.1"}
+//... incluir aqui a base e as funcoes do MAX-MIN
+int main(void) {
+    int t, ib;
+
+    scanf("%lf", &rho);
+    sorteiacidades();
+    semente = 42;
+    calculalimites(vizinhomaisproximo());
+    iniciaferomonio(taumax);             /* comeca no maximo */
+    for (t = 1; t <= 60; t++) {
+        constroisolucoes();
+        ib = melhordaiteracao();
+        atualizammas(ib);
+        if (t == 1 || t % 10 == 0)
+            mostra(t);
+    }
+    printf("limites: %.4f e %.4f\n", taumin, taumax);
+    return 0;
+}
+```
+:::
+
+::: {.nota}
+A entrada é $\rho$.
+:::
+
+## Um resultado decepcionante?
+
+- Em 60 iterações, o MAX-MIN chega a **35,32**; o Ant System, na mesma situação, a **34,42**.
+
+. . .
+
+- É uma **única execução**, e a Aula 6 mostra que ela foi azarada.
+
+. . .
+
+- O que se repete com outras sementes é a **lentidão**: a média da colônia ainda está em 41 e
+  continua caindo.
+- O MAX-MIN foi feito para execuções **longas**.
+
+## MAX-MIN ou Ant System
+
+::: {.simulador tipo="colonia" modo="mmas" tamanho="20" controles="completo"}
+Troque o algoritmo para comparar com o Ant System nas mesmas cidades.
+:::
+
+## Quem deposita?
+
+- A melhor **da iteração** muda de uma iteração para outra e **espalha** os depósitos.
+- A melhor **desde o início** repete sempre a mesma rota e **concentra** a busca em volta dela.
+
+. . .
+
+Stützle e Hoos usam a da iteração em instâncias pequenas e, nas grandes, passam aos poucos de uma
+para a outra.
+
+. . .
+
+Se a busca estagna mesmo com os limites, o feromônio pode ser **reiniciado** em $\tau_{max}$,
+guardando-se a melhor rota.
+
+# Colônia com busca local {background-color="#1f3b2d"}
+
+## Duas técnicas que se completam
+
+:::: {.columns}
+::: {.column width="56%"}
+```c
+void doisopt(int r[]) {
+    ...
+    while (mudou) {
+        mudou = 0;
+        for (i = 0; i < N - 1; i++)
+            for (j = i + 2; j < N; j++) {
+                a = r[i];
+                b = r[i + 1];
+                c = r[j];
+                e = r[(j + 1) % N];
+                if (e != a && d[a][c] + d[b][e]
+                       < d[a][b] + d[c][e] - 1e-9) {
+                    ...  /* inverte o trecho */
+                    mudou = 1;
+                }
+            }
+    }
+}
+```
+:::
+::: {.column width="44%"}
+- A formiga não volta atrás: a rota pronta costuma ter **defeitos** que uma troca conserta.
+- O **2-opt** sozinho para no primeiro ótimo local.
+- A colônia lhe dá bons **pontos de partida** e recebe de volta rotas melhores para reforçar.
+- Entra entre a **construção** e a **atualização** do feromônio.
+:::
+::::
+
+::: {.oculto}
+```{.c #va-doisopt}
+/* troca pares de arestas enquanto isso encurtar a rota */
+void doisopt(int r[]) {
+    int i, j, a, b, c, e, aux, mudou = 1;
+    while (mudou) {
+        mudou = 0;
+        for (i = 0; i < N - 1; i++)
+            for (j = i + 2; j < N; j++) {
+                a = r[i];
+                b = r[i + 1];
+                c = r[j];
+                e = r[(j + 1) % N];
+                if (e != a && d[a][c] + d[b][e]
+                              < d[a][b] + d[c][e] - 1e-9) {
+                    int p = i + 1, q = j;    /* inverte o trecho */
+                    while (p < q) {
+                        aux = r[p];
+                        r[p++] = r[q];
+                        r[q--] = aux;
+                    }
+                    mudou = 1;
+                }
+            }
+    }
+}
+```
+:::
+
+## MAX-MIN com 2-opt
+
+::: {.alto}
+```{.c .executavel inclui="va-base va-comum va-mmas va-doisopt" entrada="0.1"}
+//... incluir aqui a base, o MAX-MIN e a funcao doisopt
+int main(void) {
+    int t, k, ib;
+
+    scanf("%lf", &rho);
+    sorteiacidades();
+    semente = 42;
+    calculalimites(vizinhomaisproximo());
+    iniciaferomonio(taumax);
+    for (t = 1; t <= 10; t++) {
+        constroisolucoes();
+        for (k = 0; k < M; k++) {        /* a busca local */
+            doisopt(rota[k]);
+            comp[k] = comprimento(rota[k]);
+        }
+        ib = melhordaiteracao();
+        atualizammas(ib);
+        mostra(t);
+    }
+    return 0;
+}
+```
+:::
+
+## O que o programa mostrou
+
+- O ótimo aparece na **primeira** iteração.
+- Até a rota **média** da colônia, 35,17, já é melhor que a do vizinho mais próximo, 35,18.
+
+. . .
+
+O preço é o **tempo**:
+
+- cada varredura do 2-opt examina cerca de $n^2/2$ pares de arestas, e uma rota pode exigir
+  várias;
+- em instâncias grandes, examinam-se só os vizinhos mais próximos de cada cidade, em **listas de
+  candidatos**.
+
+# Comparação {background-color="#1f3b2d"}
+
+## O mesmo orçamento para todos
+
+Contar iterações seria injusto: o ACS usa 10 formigas; os outros, uma por cidade. Contamos as
+**rotas construídas**.
+
+| Algoritmo | 1.000 rotas | 10.000 rotas | 100.000 rotas | Desvio-padrão |
+|---|:-:|:-:|:-:|:-:|
+| Ant System, $\rho = 0{,}1$ | 76,13 | 59,98 | 58,30 | 0,63 |
+| Elitista, $e = 50$, $\rho = 0{,}1$ | 70,48 | 57,65 | 57,27 | 0,94 |
+| Ranking, $w = 6$, $\rho = 0{,}1$ | 80,01 | 57,75 | 57,75 | 0,87 |
+| ACS, $\rho = 0{,}1$ | 58,52 | 58,14 | 57,79 | 1,36 |
+| MAX-MIN, $\rho = 0{,}1$ | 88,06 | 58,01 | 57,21 | 0,49 |
+| MAX-MIN, $\rho = 0{,}02$ | 97,04 | 66,63 | 57,04 | 0,11 |
+
+::: {.nota}
+A melhor rota, em média de 25 execuções, em 50 cidades, com $\alpha = 1$ e $\beta = 2$. Desvio-padrão
+das melhores rotas com 100.000. Melhor rota vista em todo o experimento: 56,53.
+:::
+
+## Não há um vencedor para todos os orçamentos
+
+:::: {.columns}
+::: {.column width="56%"}
+![O eixo horizontal é logarítmico.](images/va-comparacao.png){width="100%" fig-alt="Cinco curvas decrescentes. O ACS cai primeiro e quase estabiliza a partir de mil rotas. O Ant System, o elitista e o ranking caem depois. O MAX-MIN com evaporação 0,02 é o último a cair e termina com a menor média."}
+:::
+::: {.column width="44%"}
+- **1.000 rotas**: o ACS está muito à frente.
+- **10.000**: elitista e ranking têm as menores médias, com o MAX-MIN de $\rho = 0{,}1$ e o ACS
+  logo atrás.
+- **100.000**: o MAX-MIN de $\rho = 0{,}02$, o pior nos outros dois casos, tem a menor média e o
+  menor desvio.
+:::
+::::
+
+## A média esconde outro fato
+
+- O ACS achou a rota de 56,53 em **11 das 25** execuções, mais que qualquer outro; o MAX-MIN de
+  $\rho = 0{,}02$, em **nenhuma**.
+- Mas o ACS às vezes para numa rota ruim: o seu desvio é **doze vezes** maior.
+
+. . .
+
+- Uma única execução: vale mais a **regularidade** do MAX-MIN.
+- Várias execuções, ficando com a melhor: o ACS se torna interessante.
+
+. . .
+
+São resultados de **uma** instância, com parâmetros que não foram ajustados. O que falta para
+afirmar que um algoritmo é melhor que outro é o assunto da **Aula 6**.
+
+## A colônia faz diferença com a busca local?
+
+| Cidades | Rotas | MAX-MIN com 2-opt | 2-opt de rotas ao acaso |
+|:-:|:-:|:-:|:-:|
+| 50 | 1.000 | 56,59 | 56,60 |
+| 200 | 1.000 | 109,28 | 109,45 |
+| 200 | 5.000 | 107,56 | 108,74 |
+
+::: {.nota}
+A melhor rota, em média de 25 execuções. MAX-MIN com $\rho = 0{,}1$.
+:::
+
+. . .
+
+- **50 cidades**: a colônia não ajuda em nada; partir do acaso dá no mesmo.
+- **200 cidades**: com 5.000 rotas, a colônia está 1,18 à frente, mais que o dobro do
+  desvio-padrão.
+
+. . .
+
+Compare um híbrido **com cada uma das partes**, e em instâncias que não sejam fáceis demais.
+
+## Exercícios
+
+1. Refaça a tabela do depósito para a versão elitista com $e = 3$ e para a versão por ranking com
+   $w = 3$. Que fração vai para o melhor ciclo em cada caso?
+2. No ACS, uma aresta fora da melhor rota é usada por muitas formigas seguidas. O que acontece com
+   o feromônio dela? Qual é o menor valor a que ele pode chegar?
+3. Calcule $\tau_{max}$ e $\tau_{min}$ para 50 cidades, $\rho = 0{,}02$ e $L = 57$. Uma aresta em
+   $\tau_{max}$ deixa de ser usada: depois de quantas iterações chega a $\tau_{min}$?
+4. Altere `atualizammas` para que deposite a melhor formiga desde o início. Compare as duas versões
+   com 60 e com 1.000 iterações.
+5. No programa com busca local, aplique o 2-opt só à melhor formiga da iteração. O resultado piora?
+
+::: {.nota}
+A lista completa está no capítulo; as respostas, no Apêndice B.
+:::
+
+## Experimente aqui
+
+::: {.alto}
+```{.c .executavel inclui="va-base va-comum va-elite va-mmas" entrada="60"}
+//... incluir aqui a base e as tres atualizacoes
+int main(void) {
+    char *nome[3] = {"elitista", "ranking", "MAX-MIN"};
+    int iteracoes, v, r, t, ib;
+    double soma;
+
+    scanf("%d", &iteracoes);     /* experimente 20 e 200 */
+    sorteiacidades();
+    for (v = 0; v < 3; v++) {
+        soma = 0;
+        for (r = 1; r <= 10; r++) {          /* dez execucoes */
+            semente = r * 7919;
+            melhor = 1e30;
+            calculalimites(vizinhomaisproximo());
+            iniciaferomonio(v == 2 ? taumax
+                                   : M / vizinhomaisproximo());
+            for (t = 1; t <= iteracoes; t++) {
+                constroisolucoes();
+                ib = melhordaiteracao();
+                if (v == 0)
+                    atualizaelitista(20);
+                else if (v == 1)
+                    atualizaranking(6);
+                else
+                    atualizammas(ib);
+            }
+            soma += melhor;
+        }
+        printf("%-8s  media das melhores rotas: %.2f\n",
+               nome[v], soma / 10);
+    }
+    return 0;
+}
+```
+:::
